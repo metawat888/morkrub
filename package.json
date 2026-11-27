@@ -1,12 +1,8 @@
 {
   "name": "morkrub-ai-doctor-os",
-  "version": "2.0.0",
+  "version": "2.0.1",
   "private": true,
   "description": "หมอคับ (MorKrub) - AI Doctor OS Next-Gen Triage System for GitHub & Vercel",
-  "scripts": {
-    "start": "npx serve .",
-    "build": "echo 'Zero-build static & serverless architecture ready for Vercel'"
-  },
   "keywords": ["morkrub", "หมอคับ", "ai-doctor-os", "triage", "xai", "pwa"],
   "author": "AI Doctor OS"
 }
