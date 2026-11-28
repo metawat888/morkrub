@@ -1,8 +1,11 @@
-const CACHE_NAME = 'morkrub-os-v2.0';
+const CACHE_NAME = 'morkrub-appstore-v3.0';
 const ASSETS = [
   './',
   './index.html',
   './app.js',
+  './privacy.html',
+  './terms.html',
+  './support.html',
   './manifest.json',
   './site.webmanifest',
   './icon.svg',
@@ -10,7 +13,8 @@ const ASSETS = [
   './favicon.ico',
   './apple-touch-icon.png',
   './icons/icon-192x192.png',
-  './icons/icon-512x512.png'
+  './icons/icon-512x512.png',
+  './icons/app-store-icon-1024x1024.png'
 ];
 
 self.addEventListener('install', (event) => {

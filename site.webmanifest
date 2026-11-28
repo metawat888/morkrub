@@ -1,14 +1,19 @@
 {
+  "id": "com.metawat888.morkrub",
   "name": "หมอคับ - AI Doctor OS Next-Gen Triage",
   "short_name": "หมอคับ",
-  "description": "ระบบหมอส่วนตัวอัจฉริยะ วิเคราะห์อาการ คัดกรองโรคเบื้องต้นด้วย Explainable AI (XAI) พร้อมสรุปเสียงภาษาไทย",
+  "description": "ระบบหมอส่วนตัวอัจฉริยะ วิเคราะห์และคัดกรองอาการเบื้องต้นด้วย Explainable AI (XAI) บันทึกสัญญาณชีพ พร้อมแหล่งอ้างอิงทางการแพทย์มาตรฐานสากล",
+  "categories": ["medical", "health", "utilities"],
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",
+  "display_override": ["standalone", "window-controls-overlay"],
   "orientation": "portrait-primary",
   "background_color": "#050B14",
   "theme_color": "#0A1120",
   "lang": "th-TH",
+  "dir": "ltr",
+  "prefer_related_applications": false,
   "icons": [
     { "src": "icons/icon-16x16.png", "sizes": "16x16", "type": "image/png" },
     { "src": "icons/icon-32x32.png", "sizes": "32x32", "type": "image/png" },
@@ -22,6 +27,23 @@
     { "src": "icons/icon-384x384.png", "sizes": "384x384", "type": "image/png" },
     { "src": "icons/icon-512x512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
     { "src": "icons/maskable-icon-512x512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" },
+    { "src": "icons/app-store-icon-1024x1024.png", "sizes": "1024x1024", "type": "image/png", "purpose": "any" },
     { "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
+  ],
+  "screenshots": [
+    {
+      "src": "icons/play-store-feature-graphic-1024x500.png",
+      "sizes": "1024x500",
+      "type": "image/png",
+      "form_factor": "wide",
+      "label": "หมอคับ - AI Doctor OS Next-Gen Triage"
+    },
+    {
+      "src": "icons/apple-splash-1170x2532.png",
+      "sizes": "1170x2532",
+      "type": "image/png",
+      "form_factor": "narrow",
+      "label": "หมอคับ - ระบบวิเคราะห์และคัดกรองอาการอัจฉริยะ"
+    }
   ]
 }
