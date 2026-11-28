@@ -1,4 +1,4 @@
-const CACHE_NAME = 'morkrub-appstore-v3.0';
+const CACHE_NAME = 'morkrub-appstore-v3.3';
 const ASSETS = [
   './',
   './index.html',

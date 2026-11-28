@@ -1,0 +1,19 @@
+{
+  "appId": "com.metawat888.morkrub",
+  "appName": "หมอคับ",
+  "webDir": ".",
+  "bundledWebRuntime": false,
+  "server": {
+    "androidScheme": "https",
+    "iosScheme": "capacitor"
+  },
+  "ios": {
+    "contentInset": "always",
+    "backgroundColor": "#050B14",
+    "preferredContentMode": "mobile"
+  },
+  "android": {
+    "backgroundColor": "#050B14",
+    "allowMixedContent": false
+  }
+}

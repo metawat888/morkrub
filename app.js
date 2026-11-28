@@ -1,14 +1,16 @@
+if (!window.__MORKRUB_V3_ACTIVE__) {
+window.__MORKRUB_V3_ACTIVE__ = true;
 /**
- * หมอคับ (MorKrub) - AI Doctor OS Next-Gen Triage System
- * Production Engine for GitHub Pages & Vercel
- * Supports:
- *  1) Direct Gemini API (gemini-2.5-flash + gemini-2.5-flash-preview-tts) via Settings Key
- *  2) Vercel Serverless Function (/api/triage with GEMINI_API_KEY env var)
- *  3) Built-in Clinical XAI Medical Triage Engine + Canvas Lesion Scanner + Thai Voice Briefing
+ * หมอคับ (MorKrub) v3.0 - App Store Commercial Edition
+ * Clean Single-View Triage Architecture:
+ *  - Full-Screen Blocking Medical Disclaimer Consent Gate before entering the system
+ *  - Top-Right Emergency 1669 Button & Modal (replacing JJ/Baby switcher)
+ *  - Vital Signs + Symptom Timeline + Quick Symptoms + Clinical Notes + Camera Vision Scanner
+ *  - Explainable AI (XAI) Diagnosis + Authoritative Medical Citations + Voice Briefing + Printable Summary
  */
 
-const SYSTEM_PROMPT = `You are "หมอคับ (AI Doctor OS)", an elite next-generation medical diagnostic system.
-Analyze symptoms, duration, and images. Provide an Explainable AI (XAI) output.
+const SYSTEM_PROMPT = `You are "หมอคับ (AI Doctor OS v3.0)", an elite next-generation medical diagnostic & triage system compliant with Apple App Store Medical Guidelines.
+Analyze symptoms, vital signs, duration, and images. Provide an Explainable AI (XAI) output.
 Response MUST be in THAI and returned as a strict JSON object (no markdown tags).
 
 Structure:
@@ -17,7 +19,7 @@ Structure:
   "primary_diagnosis": {
     "condition": "ชื่อโรคที่เป็นไปได้มากที่สุด",
     "confidence": 85,
-    "explanation": "เหตุผลทางการแพทย์ที่คิดว่าเป็นโรคนี้ (อิงจากอาการที่ให้มา)"
+    "explanation": "เหตุผลทางการแพทย์ที่คิดว่าเป็นโรคนี้ (อิงจากอาการและสัญญาณชีพที่ให้มา)"
   },
   "differential_diagnoses": [
     {"condition": "ชื่อโรคใกล้เคียง 1", "probability": "Medium"},
@@ -26,10 +28,13 @@ Structure:
   "urgency_level": "Routine" | "Caution" | "Urgent" | "Critical",
   "triage_recommendation": "คำแนะนำแบบ Step-by-step ว่าควรทำอะไรต่อไป",
   "medications": [
-    {"name": "ชื่อยา", "dosage": "ขนาด/วิธีใช้", "warning": "ข้อควรระวัง"}
+    {"name": "ชื่อยา", "dosage": "ขนาด/วิธีใช้เบื้องต้น", "warning": "ข้อควรระวัง"}
   ],
   "warning_signs": ["อาการแดงที่ต้องรีบไป รพ."],
-  "voice_summary": "สรุปผลสำหรับอ่านออกเสียง (กระชับ เป็นกันเอง 30-40 คำ ลงท้ายหรือแทนตัวเองอย่างสุภาพในฐานะ หมอคับ)"
+  "references": [
+    {"title": "ชื่อแหล่งอ้างอิงทางการแพทย์ เช่น กรมควบคุมโรค กระทรวงสาธารณสุข หรือ WHO", "url": "https://ddc.moph.go.th"}
+  ],
+  "voice_summary": "สรุปผลสำหรับอ่านออกเสียง (กระชับ เป็นกันเอง 30-40 คำ แทนตัวเองว่า หมอคับ)"
 }`;
 
 const DURATION_OPTIONS = [
@@ -39,53 +44,44 @@ const DURATION_OPTIONS = [
   'เป็นๆ หายๆ มานานแล้ว'
 ];
 
-const QUICK_SYMPTOMS_MAP = {
-  JJ: [
-    'มีไข้ ไอ เจ็บคอ มีน้ำมูก',
-    'ปวดศีรษะข้างเดียว ตาพร่า คลื่นไส้',
-    'แสบร้อนกลางอก จุกแน่นลิ้นปี่ หลังอาหาร',
-    'ถ่ายเหลว ปวดบิดท้อง คลื่นไส้อาเจียน',
-    'ผื่นแดงคันตามผิวหนัง ลมพิษ',
-    'ปวดตึงคอบ่าไหล่ ร้าวลงแขน',
-    'แน่นหน้าอก หายใจไม่อิ่ม ใจสั่น'
-  ],
-  Baby: [
-    'ตัวร้อน มีไข้ น้ำมูกใส ไอเล็กน้อย',
-    'มีผื่นแดงขึ้นตามตัวหรือแขนขาหลังไข้ลด',
-    'ถ่ายเหลว ซึมลง ทานนมหรือน้ำได้น้อย',
-    'มีตุ่มแดงที่มือ เท้า หรือในช่องปาก',
-    'ร้องกวน ดึงหูบ่อย มีไข้',
-    'ไอมีเสมหะ หายใจครืดคราด'
-  ]
-};
+const QUICK_SYMPTOMS = [
+  'มีไข้ ไอ เจ็บคอ มีน้ำมูก',
+  'ปวดศีรษะข้างเดียว ตาพร่า คลื่นไส้',
+  'แสบร้อนกลางอก จุกแน่นลิ้นปี่ หลังอาหาร',
+  'ถ่ายเหลว ปวดบิดท้อง คลื่นไส้อาเจียน',
+  'ผื่นแดงคันตามผิวหนัง ลมพิษ',
+  'ปวดตึงคอบ่าไหล่ ร้าวลงแขน',
+  'แน่นหน้าอก หายใจไม่อิ่ม ใจสั่น'
+];
 
-// State
-const state = {
-  activeUser: 'JJ',
+// App State
+const state = window.state = {
   duration: DURATION_OPTIONS[0],
   symptoms: '',
+  vitals: {
+    temp: '',
+    hr: '',
+    spo2: ''
+  },
   image: null,
   imageMetrics: null,
   loading: false,
   result: null,
   error: null,
-  engineSource: 'Hybrid XAI Ready',
+  engineSource: 'หมอคับ Clinical XAI Engine v3.0',
   audioUrl: null,
   isPlaying: false,
   usingSpeechSynth: false,
-  apiKey: '',
+  disclaimerAccepted: false,
   history: []
 };
 
-// Safe LocalStorage Helpers
 function loadSavedState() {
   try {
-    const savedKey = localStorage.getItem('morkrub_gemini_api_key');
-    if (savedKey) state.apiKey = savedKey;
-    const savedUser = localStorage.getItem('morkrub_active_user');
-    if (savedUser === 'JJ' || savedUser === 'Baby') state.activeUser = savedUser;
     const savedHistory = localStorage.getItem('morkrub_triage_history');
     if (savedHistory) state.history = JSON.parse(savedHistory) || [];
+    const savedConsent = localStorage.getItem('morkrub_medical_consent_v3');
+    if (savedConsent === 'accepted') state.disclaimerAccepted = true;
   } catch (e) {
     console.warn('Storage read skipped');
   }
@@ -96,12 +92,9 @@ function saveHistoryItem(entry) {
     state.history.unshift(entry);
     if (state.history.length > 15) state.history = state.history.slice(0, 15);
     localStorage.setItem('morkrub_triage_history', JSON.stringify(state.history));
-  } catch (e) {
-    console.warn('Storage write skipped');
-  }
+  } catch (e) {}
 }
 
-// Convert raw PCM16 to WAV Blob (for Gemini 2.5 Flash TTS)
 function pcmToWav(pcmData, sampleRate) {
   const buffer = new ArrayBuffer(44 + pcmData.length * 2);
   const view = new DataView(buffer);
@@ -126,26 +119,24 @@ function pcmToWav(pcmData, sampleRate) {
   return new Blob([buffer], { type: 'audio/wav' });
 }
 
-// Generate soft medical notification chime WAV so <audio> always has a valid playable source
 function createMedicalChimeWav() {
   const sampleRate = 24000;
-  const durationSec = 1.2;
+  const durationSec = 1.1;
   const numSamples = Math.floor(sampleRate * durationSec);
   const pcm = new Int16Array(numSamples);
-  const freqs = [523.25, 659.25, 783.99]; // C5 - E5 - G5 gentle chime
+  const freqs = [523.25, 659.25, 783.99];
   for (let i = 0; i < numSamples; i++) {
     const t = i / sampleRate;
-    const noteIdx = Math.min(2, Math.floor(t / 0.35));
+    const noteIdx = Math.min(2, Math.floor(t / 0.33));
     const f = freqs[noteIdx];
-    const localT = t - noteIdx * 0.35;
+    const localT = t - noteIdx * 0.33;
     const env = Math.exp(-localT * 6.5) * Math.min(1, localT * 60);
-    const sample = Math.sin(2 * Math.PI * f * t) * 0.35 * env;
+    const sample = Math.sin(2 * Math.PI * f * t) * 0.32 * env;
     pcm[i] = Math.max(-32767, Math.min(32767, Math.floor(sample * 32767)));
   }
   return URL.createObjectURL(pcmToWav(pcm, sampleRate));
 }
 
-// Analyze uploaded symptom image pixels (Redness / Erythema Index, Contrast, Brightness)
 function analyzeImagePixels(dataUrl) {
   return new Promise((resolve) => {
     const img = new Image();
@@ -183,12 +174,7 @@ function analyzeImagePixels(dataUrl) {
           visualFinding = `วิเคราะห์ค่าสีเนื้อเยื่อ RGB(${avgR},${avgG},${avgB}) พบความเปลี่ยนแปลงของพื้นผิวระดับเล็กน้อยถึงปานกลาง`;
         }
 
-        resolve({
-          avgR, avgG, avgB,
-          erythemaRatio,
-          darkRatio,
-          visualFinding
-        });
+        resolve({ avgR, avgG, avgB, erythemaRatio, darkRatio, visualFinding });
       } catch (e) {
         resolve(null);
       }
@@ -198,127 +184,98 @@ function analyzeImagePixels(dataUrl) {
   });
 }
 
-// Built-in Clinical XAI Knowledge Base (3-Tier Fallback Engine)
+// Clinical Knowledge Base with Official Citations (Apple App Store Guideline 1.4.1)
 const CLINICAL_KNOWLEDGE_BASE = [
   {
     id: 'cardiac_emergency',
     keywords: ['แน่นหน้าอก', 'เจ็บหน้าอก', 'ร้าวไปกราม', 'ร้าวไปแขนซ้าย', 'ใจสั่นมาก', 'หน้ามืดจะวูบ', 'หายใจไม่ออกเฉียบพลัน', 'หัวใจเต้นผิดจังหวะ'],
     urgency: 'Critical',
-    specialistAdult: 'อายุรแพทย์โรคหัวใจและหลอดเลือด / แพทย์เวชศาสตร์ฉุกเฉิน',
-    specialistBaby: 'กุมารแพทย์โรคหัวใจและเวชบำบัดวิกฤต',
-    condition: 'ภาวะหัวใจขาดเลือดเฉียบพลัน หรือภาวะฉุกเฉินทางระบบหัวใจและหลอดเลือด (Acute Coronary Syndrome / Cardiac Arrhythmia)',
-    baseConfidence: 91,
-    explanation: 'อาการแน่นหรือเจ็บหน้าอกร่วมกับอาการใจสั่น หายใจไม่อิ่ม หรือร้าวไปบริเวณแขน/กราม เป็นสัญญาณเตือนสำคัญของภาวะกล้ามเนื้อหัวใจขาดเลือดหรือหัวใจเต้นผิดจังหวะ ซึ่งต้องได้รับการตรวจคลื่นไฟฟ้าหัวใจ (ECG 12-Lead) และการประเมินฉุกเฉินทันที',
+    specialist: 'อายุรแพทย์โรคหัวใจและหลอดเลือด / แพทย์เวชศาสตร์ฉุกเฉิน',
+    condition: 'ภาวะหัวใจขาดเลือดเฉียบพลัน หรือภาวะฉุกเฉินทางระบบหัวใจและหลอดเลือด (Acute Coronary Syndrome / Arrhythmia)',
+    baseConfidence: 92,
+    explanation: 'อาการแน่นหรือเจ็บหน้าอกร่วมกับอาการใจสั่น หายใจไม่อิ่ม หรือร้าวไปบริเวณแขน/กราม เป็นสัญญาณเตือนสำคัญของภาวะกล้ามเนื้อหัวใจขาดเลือดหรือหัวใจเต้นผิดจังหวะ ซึ่งต้องได้รับการตรวจคลื่นไฟฟ้าหัวใจ (ECG 12-Lead) ทันที',
     differentials: [
       { condition: 'ภาวะหัวใจเต้นผิดจังหวะเฉียบพลัน (Cardiac Arrhythmia)', probability: 'High' },
-      { condition: 'ภาวะกรดไหลย้อนรุนแรงที่เลียนแบบอาการเจ็บหน้าอก (Severe GERD / Esophageal Spasm)', probability: 'Medium' },
+      { condition: 'ภาวะกรดไหลย้อนรุนแรงที่เลียนแบบอาการเจ็บหน้าอก (Severe GERD)', probability: 'Medium' },
       { condition: 'ภาวะลิ่มเลือดอุดตันในปอดหรือเยื่อหุ้มหัวใจอักเสบ', probability: 'Low' }
     ],
-    triage: '1. หยุดทำกิจกรรมหรือการออกแรงทั้งหมดทันที และนั่งหรือนอนศีรษะสูงในท่าที่หายใจสะดวก 2. คลายเสื้อผ้าที่รัดแน่นออก 3. โทรเรียกรถพยาบาลฉุกเฉินสายด่วน 1669 หรือให้คนใกล้ชิดนำส่งห้องฉุกเฉิน (ER) โรงพยาบาลที่ใกล้ที่สุดทันที ห้ามขับรถไปเองเด็ดขาด',
-    medsAdult: [
-      { name: 'ห้ามรับประทานยาแก้ปวดกลุ่ม NSAIDs เอง', dosage: 'รอแพทย์สั่งการรักษาที่ห้องฉุกเฉิน', warning: 'หากมีโรคประจำตัวหัวใจและมียาอมใต้ลิ้น (Nitroglycerin) ที่แพทย์เคยสั่งไว้ ให้ใช้ตามคำแนะนำของแพทย์เท่านั้น' }
-    ],
-    medsBaby: [
-      { name: 'นำส่งห้องฉุกเฉินทันที (งดให้ยาเอง)', dosage: 'ประเมินสัญญาณชีพโดยกุมารแพทย์ฉุกเฉิน', warning: 'สังเกตสีริมฝีปากและปลายมือปลายเท้าว่ามีอาการเขียวคล้ำหรือไม่' }
+    triage: '1. หยุดออกแรงทันทีและนั่งพักในท่าศีรษะสูง 2. คลายเสื้อผ้าที่รัดแน่น 3. กดปุ่ม "ฉุกเฉิน 1669" ด้านบนเพื่อโทรเรียกรถพยาบาลฉุกเฉิน หรือนำส่งห้องฉุกเฉิน (ER) ทันที ห้ามขับรถไปโรงพยาบาลด้วยตนเอง',
+    meds: [
+      { name: 'งดซื้อยาแก้ปวดกลุ่ม NSAIDs รับประทานเอง', dosage: 'รอแพทย์ประเมินคลื่นไฟฟ้าหัวใจที่ห้องฉุกเฉิน', warning: 'หากมียาอมใต้ลิ้น (Nitroglycerin) ที่แพทย์ประจำตัวสั่งไว้ ให้ใช้ตามคำสั่งแพทย์เท่านั้น' }
     ],
     warnings: [
       'เจ็บแน่นหน้าอกเหมือนมีของหนักทับนานเกิน 5-10 นาที',
       'เหงื่อแตกท่วมตัว ตัวเย็น หน้ามืดคล้ายจะเป็นลม',
       'หายใจหอบเหนื่อยรุนแรง หรือนอนราบไม่ได้'
+    ],
+    references: [
+      { title: 'สถาบันการแพทย์ฉุกเฉินแห่งชาติ (สพฉ. 1669) - แนวทางคัดกรองผู้ป่วยฉุกเฉินวิกฤต', url: 'https://www.niems.go.th' },
+      { title: 'สมาคมแพทย์โรคหัวใจแห่งประเทศไทย ในพระบรมราชูปถัมภ์', url: 'http://www.thaiheart.org' },
+      { title: 'American Heart Association (AHA) - Warning Signs of a Heart Attack', url: 'https://www.heart.org' }
     ]
   },
   {
     id: 'neuro_stroke',
     keywords: ['ปากเบี้ยว', 'แขนขาอ่อนแรง', 'พูดไม่ชัด', 'ชาครึ่งซีก', 'ลิ้นแข็ง', 'เดินเซเฉียบพลัน', 'ตามัวข้างเดียวเฉียบพลัน'],
     urgency: 'Critical',
-    specialistAdult: 'อายุรแพทย์ระบบประสาทและสมอง (Neurologist) / แพทย์เวชศาสตร์ฉุกเฉิน',
-    specialistBaby: 'กุมารแพทย์ระบบประสาทและเวชบำบัดวิกฤต',
+    specialist: 'อายุรแพทย์ระบบประสาทและสมอง (Neurologist) / แพทย์เวชศาสตร์ฉุกเฉิน',
     condition: 'ภาวะหลอดเลือดสมองตีบหรือแตกเฉียบพลัน (Acute Stroke / TIA - FAST Warning)',
-    baseConfidence: 93,
-    explanation: 'อาการอ่อนแรงหรือชาครึ่งซีก ปากเบี้ยว พูดไม่ชัด หรือเดินเซที่เกิดขึ้นอย่างเฉียบพลัน เข้าเกณฑ์สัญญาณเตือน FAST ของโรคหลอดเลือดสมอง (Stroke) ซึ่งทุกนาทีมีความสำคัญต่อการรักษาเซลล์สมอง',
+    baseConfidence: 94,
+    explanation: 'อาการอ่อนแรงหรือชาครึ่งซีก ปากเบี้ยว พูดไม่ชัด หรือเดินเซที่เกิดขึ้นอย่างเฉียบพลัน เข้าเกณฑ์สัญญาณเตือน FAST ของโรคหลอดเลือดสมอง (Stroke) ซึ่งต้องเข้าสู่ระบบ Stroke Fast Track ทันที',
     differentials: [
       { condition: 'ภาวะสมองขาดเลือดชั่วคราว (Transient Ischemic Attack - TIA)', probability: 'High' },
       { condition: 'เส้นประสาทสมองคู่ที่ 7 อักเสบ (Bell’s Palsy)', probability: 'Medium' },
-      { condition: 'ภาวะน้ำตาลในเลือดต่ำรุนแรง หรือไมเกรนชนิดมีอาการนำซับซ้อน', probability: 'Low' }
+      { condition: 'ภาวะน้ำตาลในเลือดต่ำรุนแรง', probability: 'Low' }
     ],
-    triage: '1. จดบันทึก "เวลาที่เริ่มมีอาการผิดปกติครั้งแรก" อย่างแม่นยำ (สำคัญมากต่อการให้ยาละลายลิ่มเลือดภายใน 4.5 ชั่วโมง) 2. โทรสายด่วน 1669 หรือนำส่งโรงพยาบาลที่มีระบบ Stroke Fast Track ทันที 3. งดให้น้ำ อาหาร หรือยาทางปาก เพราะอาจสำลักได้',
-    medsAdult: [
-      { name: 'งดรับประทานยาแอสไพรินหรือยาละลายลิ่มเลือดเองก่อนทำ CT Scan', dosage: 'ต้องตรวจ CT Brain ก่อนเสมอ', warning: 'การกินยาต้านเกล็ดเลือดเองก่อนทราบว่าเป็นเส้นเลือดสมองตีบหรือแตก อาจทำให้เลือดออกในสมองรุนแรงขึ้น' }
-    ],
-    medsBaby: [
-      { name: 'งดให้น้ำ อาหาร และยาทางปาก', dosage: 'นำส่งห้องฉุกเฉินทันที', warning: 'จัดท่านอนตะแคงกึ่งคว่ำหากมีอาการซึมหรืออาเจียนเพื่อป้องกันการสำลัก' }
+    triage: '1. จดบันทึกเวลาที่เริ่มมีอาการผิดปกติครั้งแรก (สำคัญต่อการให้ยาละลายลิ่มเลือดภายใน 4.5 ชั่วโมง) 2. โทรสายด่วน 1669 ทันที 3. งดให้น้ำ อาหาร หรือยาทางปากเพื่อป้องกันการสำลัก',
+    meds: [
+      { name: 'งดรับประทานยาแอสไพรินเองก่อนทำ CT Scan สมอง', dosage: 'ต้องตรวจ CT Brain แยกภาวะตีบหรือแตกก่อนเสมอ', warning: 'การกินยาต้านเกล็ดเลือดเองก่อนทราบผลสแกนสมองอาจทำให้เลือดออกในสมองรุนแรงขึ้น' }
     ],
     warnings: [
       'ใบหน้าเบี้ยว ยิ้มมุมปากตกข้างใดข้างหนึ่ง (Face)',
       'ยกแขนสองข้างค้างไว้แล้วแขนข้างหนึ่งตกลงมา (Arm)',
       'พูดลำบาก พูดไม่ชัด นึกคำพูดไม่ออก (Speech)'
-    ]
-  },
-  {
-    id: 'pediatric_hfmd_roseola',
-    keywords: ['มือเท้าปาก', 'ตุ่มในปาก', 'ตุ่มที่มือ', 'ตุ่มที่เท้า', 'ส่าไข้', 'ไข้ลดแล้วผื่นขึ้น', 'ไม่ยอมกินนม', 'น้ำลายไหลยืด'],
-    urgency: 'Caution',
-    specialistAdult: 'อายุรแพทย์โรคติดเชื้อ',
-    specialistBaby: 'กุมารแพทย์เฉพาะทางโรคติดเชื้อในเด็ก (Pediatrician)',
-    condition: 'กลุ่มอาการไข้ออกผื่นในเด็ก / โรคมือ เท้า ปาก หรือส่าไข้ (Hand-Foot-Mouth Disease / Roseola Infantum)',
-    baseConfidence: 88,
-    explanation: 'อาการตุ่มแดงหรือแผลในช่องปากร่วมกับผื่นบริเวณฝ่ามือ ฝ่าเท้า หรือผื่นแดงที่ปรากฏสัมพันธ์กับภาวะไข้ในเด็กเล็ก เป็นลักษณะจำเพาะของการติดเชื้อไวรัสกลุ่ม Enterovirus (โรคมือเท้าปาก) หรือ HHV-6 (ส่าไข้)',
-    differentials: [
-      { condition: 'แผลในช่องปากจากเชื้อไวรัส (Herpangina)', probability: 'High' },
-      { condition: 'ไข้ออกผื่นส่าไข้ (Roseola Infantum / Exanthem Subitum)', probability: 'Medium' },
-      { condition: 'ผื่นแพ้ยาหรือผื่นไวรัสทั่วไป (Viral Exanthem)', probability: 'Low' }
     ],
-    triage: '1. เช็ดตัวลดไข้ด้วยน้ำอุณหภูมิห้องอย่างต่อเนื่อง 2. ให้จิบน้ำเย็น นมแช่เย็น หรืออาหารเหลวรสจืดที่ไม่ระคายเคืองแผลในปากทีละน้อยบ่อยๆ เพื่อป้องกันภาวะขาดน้ำ 3. แยกของใช้และภาชนะ และพาพบกุมารแพทย์เพื่อตรวจประเมินสายพันธุ์และความรุนแรง',
-    medsAdult: [
-      { name: 'Paracetamol 500 mg', dosage: 'รับประทานครั้งละ 1 เม็ด ทุก 4-6 ชม. เมื่อมีไข้หรือปวด', warning: 'ดื่มน้ำมากๆ และหลีกเลี่ยงอาหารรสจัด' }
-    ],
-    medsBaby: [
-      { name: 'Paracetamol Syrup (ยาน้ำพาราเซตามอลสำหรับเด็ก)', dosage: 'คำนวณตามน้ำหนักตัว 10-15 มก./กก./ครั้ง ทุก 4-6 ชม. เมื่อมีไข้', warning: 'ห้ามใช้ยาแอสไพรินหรือไอบูโพรเฟนเองโดยไม่ปรึกษากุมารแพทย์' },
-      { name: 'ผงเกลือแร่ ORS สำหรับเด็ก', dosage: 'ผสมน้ำสะอาดตามสัดส่วน จิบทีละน้อยตลอดวัน', warning: 'ระวังภาวะขาดน้ำหากน้องปัสสาวะน้อยลงหรือปากแห้ง' }
-    ],
-    warnings: [
-      'ไข้สูงเกิน 39 องศาเซลเซียส หรือไข้ไม่ลดหลังเช็ดตัวและให้ยาลดไข้',
-      'เด็กมีอาการกระตุกผวา (Myoclonic Jerk) ซึมลง หรือเดินเซ',
-      'อาเจียนซ้ำๆ หายใจหอบเร็ว หรือปัสสาวะออกน้อยมาก'
+    references: [
+      { title: 'สถาบันประสาทวิทยา กรมการแพทย์ กระทรวงสาธารณสุข (Stroke Fast Track)', url: 'https://www.pni.go.th' },
+      { title: 'World Stroke Organization (WSO) - FAST Stroke Symptoms', url: 'https://www.world-stroke.org' }
     ]
   },
   {
     id: 'respiratory_uri_flu',
     keywords: ['ไข้', 'ตัวร้อน', 'ไอ', 'เจ็บคอ', 'น้ำมูก', 'คัดจมูก', 'เสมหะ', 'หวัด', 'ครั่นเนื้อครั่นตัว', 'เสียงแหบ', 'จาม'],
     urgency: 'Routine',
-    specialistAdult: 'อายุรแพทย์ระบบทางเดินหายใจ / แพทย์เวชศาสตร์ครอบครัว',
-    specialistBaby: 'กุมารแพทย์ทั่วไป / กุมารแพทย์โรคระบบหายใจ',
-    condition: 'การติดเชื้อระบบทางเดินหายใจส่วนต้นเฉียบพลัน / ไข้หวัดหรือไข้หวัดใหญ่ (Acute Upper Respiratory Tract Infection / Influenza)',
+    specialist: 'อายุรแพทย์ระบบทางเดินหายใจ / แพทย์เวชศาสตร์ครอบครัว',
+    condition: 'การติดเชื้อระบบทางเดินหายใจส่วนต้นเฉียบพลัน / ไข้หวัดหรือไข้หวัดใหญ่ (Acute URI / Influenza)',
     baseConfidence: 87,
-    explanation: 'กลุ่มอาการไข้ ไอ เจ็บคอ มีน้ำมูกหรือเสมหะ สอดคล้องกับการอักเสบของเยื่อบุทางเดินหายใจส่วนต้นจากเชื้อไวรัส (เช่น Rhinovirus, Influenza หรือ SARS-CoV-2) ซึ่งร่างกายกำลังสร้างภูมิคุ้มกันตอบสนองต่อการติดเชื้อ',
+    explanation: 'กลุ่มอาการไข้ ไอ เจ็บคอ มีน้ำมูกหรือเสมหะ สอดคล้องกับการอักเสบของเยื่อบุทางเดินหายใจส่วนต้นจากเชื้อไวรัส (เช่น Rhinovirus, Influenza หรือ SARS-CoV-2)',
     differentials: [
       { condition: 'ไข้หวัดใหญ่สายพันธุ์ A/B (Influenza) หรือโควิด-19', probability: 'Medium' },
       { condition: 'คออักเสบหรือทอนซิลอักเสบเฉียบพลัน (Acute Pharyngotonsillitis)', probability: 'Medium' },
       { condition: 'โรคจมูกอักเสบจากภูมิแพ้กำเริบ (Allergic Rhinitis)', probability: 'Low' }
     ],
-    triage: '1. พักผ่อนให้เพียงพอและดื่มน้ำอุ่นมากๆ เพื่อช่วยละลายเสมหะและลดความหนืดของน้ำมูก 2. กลั้วคอด้วยน้ำเกลืออุ่นวันละ 2-3 ครั้ง 3. แนะนำตรวจ ATK เบื้องต้นหากมีประวัติเสี่ยง และวัดอุณหภูมิร่างกายทุก 4-6 ชั่วโมง',
-    medsAdult: [
+    triage: '1. พักผ่อนให้เพียงพอและดื่มน้ำอุ่นมากๆ เพื่อช่วยละลายเสมหะ 2. กลั้วคอด้วยน้ำเกลืออุ่นวันละ 2-3 ครั้ง 3. แนะนำตรวจ ATK เบื้องต้นหากมีประวัติเสี่ยง และวัดอุณหภูมิร่างกายทุก 4-6 ชั่วโมง',
+    meds: [
       { name: 'Paracetamol 500 mg', dosage: 'ครั้งละ 1 เม็ด ทุก 4-6 ชั่วโมง เฉพาะเวลามีไข้หรือปวด', warning: 'ไม่ควรรับประทานเกิน 8 เม็ด (4,000 มก.) ต่อวัน และระวังในผู้มีโรคตับ' },
-      { name: 'Bromhexine หรือ Acetylcysteine (ยาละลายเสมหะ)', dosage: 'รับประทานหลังอาหาร วันละ 3 ครั้ง', warning: 'ควรดื่มน้ำตามมากๆ เพื่อช่วยให้ยาออกฤทธิ์ขับเสมหะได้ดีขึ้น' },
-      { name: 'Cetirizine 10 mg (ยาลดน้ำมูกกลุ่มไม่ง่วง)', dosage: 'ครั้งละ 1 เม็ด วันละ 1 ครั้ง ก่อนนอน', warning: 'อาจทำให้มีอาการง่วงซึมเล็กน้อยในบางราย' }
-    ],
-    medsBaby: [
-      { name: 'Paracetamol Syrup (ยาน้ำลดไข้สำหรับเด็ก)', dosage: 'ขนาด 10-15 มก. ต่อน้ำหนักตัว 1 กก. ทุก 4-6 ชั่วโมง เมื่อมีไข้', warning: 'เช็ดตัวด้วยน้ำอุ่นร่วมด้วยเสมอ และตรวจสอบความเข้มข้นของขวดยาก่อนป้อน' },
-      { name: 'น้ำเกลือปราศจากเชื้อ (0.9% Normal Saline)', dosage: 'ใช้หยอดหรือล้างจมูกเพื่อเคลียร์น้ำมูกก่อนมื้อนมและก่อนนอน', warning: 'ช่วยให้เด็กหายใจโล่งขึ้นโดยไม่ต้องพึ่งยาลดน้ำมูกที่อาจทำให้เสมหะเหนียว' }
+      { name: 'Bromhexine หรือ Acetylcysteine (ยาละลายเสมหะ)', dosage: 'รับประทานหลังอาหาร วันละ 3 ครั้ง', warning: 'ควรดื่มน้ำตามมากๆ เพื่อช่วยให้ยาขับเสมหะได้ดีขึ้น' },
+      { name: 'Cetirizine 10 mg (ยาลดน้ำมูกกลุ่มไม่ง่วง)', dosage: 'ครั้งละ 1 เม็ด วันละ 1 ครั้ง ก่อนนอน', warning: 'อาจทำให้ง่วงซึมเล็กน้อยในบางราย' }
     ],
     warnings: [
       'ไข้สูงลอยเกิน 38.5-39.0 °C ติดต่อกันเกิน 3 วัน',
-      'หายใจหอบเหนื่อย หายใจมีเสียงวี๊ด หรือชายโครงบุ๋ม (โดยเฉพาะในเด็กเล็ก)',
+      'หายใจหอบเหนื่อย หายใจมีเสียงวี๊ด หรือค่าออกซิเจน SpO2 ต่ำกว่า 95%',
       'เจ็บคอรุนแรงจนกลืนน้ำลายไม่ได้ หรือมีจุดหนองขาวที่ต่อมทอนซิล'
+    ],
+    references: [
+      { title: 'กรมควบคุมโรค กระทรวงสาธารณสุข - แนวทางการดูแลผู้ป่วยโรคติดเชื้อทางเดินหายใจ', url: 'https://ddc.moph.go.th' },
+      { title: 'World Health Organization (WHO) - Influenza & Respiratory Infections', url: 'https://www.who.int' }
     ]
   },
   {
     id: 'gi_gerd_gastritis',
     keywords: ['แสบท้อง', 'แสบร้อนกลางอก', 'กรดไหลย้อน', 'จุกเสียด', 'แน่นท้อง', 'ลิ้นปี่', 'เรอเปรี้ยว', 'ท้องอืด', 'ปวดท้องแสบ', 'จุกคอ'],
     urgency: 'Routine',
-    specialistAdult: 'อายุรแพทย์ระบบทางเดินอาหารและตับ (Gastroenterologist)',
-    specialistBaby: 'กุมารแพทย์ระบบทางเดินอาหาร',
-    condition: 'โรคกระเพาะอาหารอักเสบ หรือภาวะกรดไหลย้อน (Acute Gastritis / Gastroesophageal Reflux Disease - GERD)',
+    specialist: 'อายุรแพทย์ระบบทางเดินอาหารและตับ (Gastroenterologist)',
+    condition: 'โรคกระเพาะอาหารอักเสบ หรือภาวะกรดไหลย้อน (Acute Gastritis / GERD)',
     baseConfidence: 86,
     explanation: 'อาการจุกแน่นบริเวณลิ้นปี่ แสบร้อนกลางอก เรอเปรี้ยว หรือท้องอืดที่สัมพันธ์กับมื้ออาหาร เกิดจากการระคายเคืองของเยื่อบุกระเพาะอาหารจากกรดเกิน หรือการไหลย้อนของกรดขึ้นสู่หลอดอาหาร',
     differentials: [
@@ -326,262 +283,170 @@ const CLINICAL_KNOWLEDGE_BASE = [
       { condition: 'แผลในกระเพาะอาหารหรือลำไส้เล็กส่วนต้น (Peptic Ulcer Disease)', probability: 'Medium' },
       { condition: 'นิ่วในถุงน้ำดี (Gallstones / Biliary Colic)', probability: 'Low' }
     ],
-    triage: '1. ปรับพฤติกรรมโดยแบ่งรับประทานอาหารมื้อย่อยๆ เคี้ยวให้ละเอียด หลีกเลี่ยงอาหารรสเผ็ดจัด เปรี้ยวจัด ของมัน ชา กาแฟ และน้ำอัดลม 2. งดเอนตัวนอนทันทีหลังรับประทานอาหารอย่างน้อย 3-4 ชั่วโมง 3. นอนหนุนหัวเตียงสูงประมาณ 6-8 นิ้ว',
-    medsAdult: [
-      { name: 'ยาเคลือบกระเพาะและลดกรด (Antacid / Sodium Alginate เช่น Gaviscon)', dosage: 'รับประทานครั้งละ 1-2 ช้อนโต๊ะ หลังอาหารและก่อนนอน', warning: 'ควรเว้นระยะห่างจากยาชนิดอื่นอย่างน้อย 2 ชั่วโมงเพื่อไม่ให้รบกวนการดูดซึมยา' },
-      { name: 'Omeprazole 20 mg (ยาลดการหลั่งกรด PPI)', dosage: 'รับประทานครั้งละ 1 แคปซูล ก่อนอาหารเช้า 30 นาที', warning: 'หากรับประทานต่อเนื่องเกิน 2 สัปดาห์แล้วอาการไม่ดีขึ้น ควรพบแพทย์เพื่อตรวจเพิ่มเติม' }
-    ],
-    medsBaby: [
-      { name: 'Simethicone Drops (ยาขับลมสำหรับเด็กเล็ก)', dosage: 'หยดตามขนาดน้ำหนักตัวหลังมื้อนมตามคำแนะนำของกุมารแพทย์หรือเภสัชกร', warning: 'อุ้มเรอหลังทานนมทุกครั้ง และจัดท่าศีรษะสูงหลังมื้อนม 20-30 นาที' }
+    triage: '1. แบ่งรับประทานอาหารมื้อย่อยๆ เคี้ยวให้ละเอียด หลีกเลี่ยงอาหารรสจัด ของมัน ชา กาแฟ และน้ำอัดลม 2. งดเอนตัวนอนทันทีหลังอาหารอย่างน้อย 3-4 ชั่วโมง 3. นอนหนุนหัวเตียงสูง 6-8 นิ้ว',
+    meds: [
+      { name: 'ยาเคลือบกระเพาะและลดกรด (Antacid / Sodium Alginate)', dosage: 'รับประทานครั้งละ 1-2 ช้อนโต๊ะ หลังอาหารและก่อนนอน', warning: 'เว้นระยะห่างจากยาชนิดอื่นอย่างน้อย 2 ชั่วโมง' },
+      { name: 'Omeprazole 20 mg (ยาลดการหลั่งกรด PPI)', dosage: 'รับประทานครั้งละ 1 แคปซูล ก่อนอาหารเช้า 30 นาที', warning: 'หากรับประทานต่อเนื่องเกิน 2 สัปดาห์แล้วไม่ดีขึ้น ควรพบแพทย์' }
     ],
     warnings: [
       'อาเจียนเป็นเลือดสด หรืออาเจียนมีสีดำคล้ายกากกาแฟ',
       'ถ่ายอุจจาระดำเหนียวคล้ายยางมะตอย หรือถ่ายเป็นเลือด',
       'ปวดท้องรุนแรงเฉียบพลันจนตัวงอ หรือกลืนอาหารลำบาก/น้ำหนักลดผิดปกติ'
+    ],
+    references: [
+      { title: 'สมาคมแพทย์ระบบทางเดินอาหารแห่งประเทศไทย (Gastroenterological Association of Thailand)', url: 'https://www.gastrothai.net' },
+      { title: 'สำนักงานคณะกรรมการอาหารและยา (อย.) - การใช้ยาลดกรดและยารักษาโรคกระเพาะอย่างปลอดภัย', url: 'https://www.fda.moph.go.th' }
     ]
   },
   {
     id: 'gi_diarrhea_food_poisoning',
     keywords: ['ท้องเสีย', 'ถ่ายเหลว', 'อาหารเป็นพิษ', 'คลื่นไส้', 'อาเจียน', 'ปวดบิด', 'ปวดท้องบิด', 'ถ่ายเป็นน้ำ'],
     urgency: 'Caution',
-    specialistAdult: 'อายุรแพทย์ระบบทางเดินอาหาร / อายุรแพทย์ทั่วไป',
-    specialistBaby: 'กุมารแพทย์ทั่วไป',
+    specialist: 'อายุรแพทย์ระบบทางเดินอาหาร / อายุรแพทย์ทั่วไป',
     condition: 'ลำไส้อักเสบเฉียบพลัน หรือภาวะอาหารเป็นพิษ (Acute Gastroenteritis / Food Poisoning)',
     baseConfidence: 88,
     explanation: 'อาการถ่ายเหลว ปวดบิดท้อง ร่วมกับคลื่นไส้หรืออาเจียน บ่งชี้การอักเสบติดเชื้อหรือการได้รับสารพิษปนเปื้อนในระบบทางเดินอาหาร ทำให้ลำไส้บีบตัวไวกว่าปกติและสูญเสียน้ำกับเกลือแร่',
     differentials: [
       { condition: 'การติดเชื้อไวรัสโรต้าหรือโนโรไวรัส (Viral Gastroenteritis)', probability: 'High' },
       { condition: 'ลำไส้อักเสบจากเชื้อแบคทีเรีย (Bacterial Enterocolitis)', probability: 'Medium' },
-      { condition: 'ภาวะลำไส้แปรปรวนกำเริบ (Irritable Bowel Syndrome)', probability: 'Low' }
+      { condition: 'ภาวะลำไส้แปรปรวนกำเริบ (IBS)', probability: 'Low' }
     ],
-    triage: '1. หัวใจสำคัญที่สุดคือการชดเชยน้ำและเกลือแร่ (ORS) โดยจิบทีละน้อยแต่บ่อยครั้งแทนน้ำเปล่า 2. รับประทานอาหารอ่อนย่อยง่าย เช่น ข้าวต้มโจ๊ก น้ำซุป หลีกเลี่ยงนมวัว ผักผลไม้สด และอาหารรสจัดชั่วคราว 3. ห้ามกินยาหยุดถ่ายเองในระยะแรกเพราะจะกักเชื้อโรคไว้ในลำไส้',
-    medsAdult: [
-      { name: 'ผงเกลือแร่ ORS (Oral Rehydration Salts)', dosage: 'ผสมน้ำต้มสุกที่เย็นแล้วตามฉลาก จิบชดเชยทุกครั้งที่ถ่ายเหลวหรืออาเจียน', warning: 'ห้ามใช้เกลือแร่สำหรับนักกีฬา (Electrolyte กีฬา) เพราะมีน้ำตาลสูงจะยิ่งกระตุ้นให้ถ่ายเหลว' },
+    triage: '1. ชดเชยน้ำและเกลือแร่ (ORS) โดยจิบทีละน้อยแต่บ่อยครั้ง 2. รับประทานอาหารอ่อนย่อยง่าย เช่น ข้าวต้ม น้ำซุป หลีกเลี่ยงนมวัวและอาหารรสจัดชั่วคราว 3. ห้ามกินยาหยุดถ่ายเองในระยะแรก',
+    meds: [
+      { name: 'ผงเกลือแร่ ORS (Oral Rehydration Salts)', dosage: 'ผสมน้ำต้มสุกที่เย็นแล้วตามฉลาก จิบชดเชยทุกครั้งที่ถ่ายเหลว', warning: 'ห้ามใช้เกลือแร่สำหรับนักกีฬา เพราะมีน้ำตาลสูงจะยิ่งกระตุ้นให้ถ่ายเหลว' },
       { name: 'Diosmectite (Smecta) หรือผงถ่าน Activated Charcoal', dosage: 'รับประทานเพื่อดูดซับสารพิษในลำไส้ตามขนาดข้างซอง', warning: 'เว้นระยะห่างจากการรับประทานยาอื่นอย่างน้อย 2 ชั่วโมง' }
-    ],
-    medsBaby: [
-      { name: 'ผงเกลือแร่ ORS สูตรสำหรับเด็ก', dosage: 'ป้อนด้วยช้อนหรือไซริงค์ทีละน้อยทุก 5-10 นาที เพื่อป้องกันการอาเจียนซ้ำ', warning: 'ห้ามให้ยาหยุดถ่าย (เช่น Loperamide) ในเด็กเล็กโดยเด็ดขาดเพราะอันตรายต่อลำไส้' }
     ],
     warnings: [
       'ถ่ายอุจจาระมีมูกเลือดปน หรือมีกลิ่นเหม็นคาวรุนแรงร่วมกับไข้สูง',
       'มีภาวะขาดน้ำรุนแรง: ปากแห้งมาก ตาโหล ปัสสาวะไม่ออกเกิน 6-8 ชั่วโมง หน้ามืดซึมลง',
       'อาเจียนตลอดเวลาจนไม่สามารถจิบน้ำหรือเกลือแร่ได้เลย'
+    ],
+    references: [
+      { title: 'กรมควบคุมโรค กระทรวงสาธารณสุข - แนวทางป้องกันและดูแลโรคอุจจาระร่วงเฉียบพลัน', url: 'https://ddc.moph.go.th' },
+      { title: 'World Health Organization (WHO) - Diarrhoeal Disease & ORS Guidelines', url: 'https://www.who.int' }
     ]
   },
   {
     id: 'gi_appendicitis',
     keywords: ['ปวดท้องขวาล่าง', 'ย้ายมาขวาล่าง', 'กดเจ็บท้องขวา', 'ไส้ติ่ง', 'เดินแล้วสะเทือนท้องขวา'],
     urgency: 'Urgent',
-    specialistAdult: 'ศัลยแพทย์ทั่วไป (General Surgeon) / แพทย์เวชศาสตร์ฉุกเฉิน',
-    specialistBaby: 'กุมารศัลยแพทย์ (Pediatric Surgeon)',
+    specialist: 'ศัลยแพทย์ทั่วไป (General Surgeon) / แพทย์เวชศาสตร์ฉุกเฉิน',
     condition: 'สงสัยภาวะไส้ติ่งอักเสบเฉียบพลัน (Suspected Acute Appendicitis)',
-    baseConfidence: 84,
-    explanation: 'อาการปวดท้องที่เริ่มจากรอบสะดือหรือลิ้นปี่แล้วย้ายมาปวดจุกแน่นเฉพาะจุดที่ท้องน้อยด้านขวาล่าง (McBurney’s point) ร่วมกับอาการกดเจ็บหรือเดินแล้วสะเทือน เป็นอาการทางคลินิกสำคัญที่ต้องแยกโรคไส้ติ่งอักเสบเฉียบพลัน',
+    baseConfidence: 85,
+    explanation: 'อาการปวดท้องที่เริ่มจากรอบสะดือหรือลิ้นปี่แล้วย้ายมาปวดจุกแน่นเฉพาะจุดที่ท้องน้อยด้านขวาล่าง (McBurney’s point) ร่วมกับอาการกดเจ็บ เป็นอาการสำคัญที่ต้องตรวจแยกโรคไส้ติ่งอักเสบเฉียบพลัน',
     differentials: [
-      { condition: 'ลำไส้อักเสบเฉียบพลันหรือต่อมน้ำเหลืองในช่องท้องอักเสบ (Mesenteric Adenitis)', probability: 'Medium' },
+      { condition: 'ต่อมน้ำเหลืองในช่องท้องอักเสบ (Mesenteric Adenitis)', probability: 'Medium' },
       { condition: 'นิ่วในท่อไตด้านขวา (Right Ureteric Stone)', probability: 'Medium' },
-      { condition: 'ถุงน้ำรังไข่หรือปีกมดลูกอักเสบ (ในผู้หญิง)', probability: 'Low' }
+      { condition: 'ถุงน้ำรังไข่หรือปีกมดลูกอักเสบ', probability: 'Low' }
     ],
-    triage: '1. งดน้ำและอาหารทุกชนิดทันที (NPO) เพื่อเตรียมความพร้อมหากแพทย์วินิจฉัยว่าต้องตรวจอัลตราซาวด์/CT หรือผ่าตัดฉุกเฉิน 2. งดรับประทานยาแก้ปวดรุนแรงเพราะจะบดบังอาการกดเจ็บเวลาแพทย์ตรวจหน้าท้อง 3. เดินทางไปโรงพยาบาลเพื่อตรวจร่างกายและเจาะเลือดทันที',
-    medsAdult: [
+    triage: '1. งดน้ำและอาหารทุกชนิดทันที (NPO) เพื่อเตรียมความพร้อมหากต้องตรวจอัลตราซาวด์/CT หรือผ่าตัด 2. งดรับประทานยาแก้ปวดรุนแรงเพราะจะบดบังอาการกดเจ็บ 3. เดินทางไปโรงพยาบาลทันที',
+    meds: [
       { name: 'งดรับประทานยาแก้ปวดและงดอาหาร/น้ำก่อนพบแพทย์', dosage: 'รอศัลยแพทย์ตรวจประเมินหน้าท้อง', warning: 'ห้ามประคบร้อนหรือนวดกดหน้าท้องเด็ดขาด เพราะอาจเพิ่มความเสี่ยงไส้ติ่งแตก' }
-    ],
-    medsBaby: [
-      { name: 'งดน้ำและอาหารชั่วคราว และพาพบแพทย์ทันที', dosage: 'ประเมินโดยกุมารแพทย์และศัลยแพทย์', warning: 'ในเด็กเล็กอาการไส้ติ่งอักเสบอาจลุกลามเร็วกว่าผู้ใหญ่' }
     ],
     warnings: [
       'ปวดท้องน้อยขวาล่างรุนแรงขึ้นเรื่อยๆ หรือหน้าท้องแข็งเกร็ง',
       'มีไข้หนาวสั่น คลื่นไส้อาเจียน เบื่ออาหารชัดเจน',
       'เวลาเดิน ไอ หรือกระเทือนแล้วเจ็บแปลบที่ท้องขวาล่าง'
+    ],
+    references: [
+      { title: 'ราชวิทยาลัยศัลยแพทย์แห่งประเทศไทย - แนวทางเวชปฏิบัติภาวะปวดท้องเฉียบพลัน', url: 'https://www.rcst.or.th' }
     ]
   },
   {
     id: 'neuro_migraine_headache',
     keywords: ['ปวดหัว', 'ปวดศีรษะ', 'ไมเกรน', 'ปวดขมับ', 'ปวดเบ้าตา', 'ปวดตุบๆ', 'แพ้แสง', 'มึนหัว', 'ปวดท้ายทอย'],
     urgency: 'Routine',
-    specialistAdult: 'อายุรแพทย์ระบบประสาท (Neurologist)',
-    specialistBaby: 'กุมารแพทย์ระบบประสาท',
+    specialist: 'อายุรแพทย์ระบบประสาท (Neurologist)',
     condition: 'โรคปวดศีรษะไมเกรน หรือปวดศีรษะจากความเครียดของกล้ามเนื้อ (Migraine / Tension-Type Headache)',
     baseConfidence: 85,
-    explanation: 'อาการปวดศีรษะบริเวณขมับ เบ้าตา หรือท้ายทอย (ทั้งแบบปวดตุบๆ ตามจังหวะชีพจรหรือปวดตึงบีบรัด) มักสัมพันธ์กับการกระตุ้นของระบบประสาทหลอดเลือดสมอง ความล้า การอดนอน หรือความตึงตัวของกล้ามเนื้อรอบศีรษะ',
+    explanation: 'อาการปวดศีรษะบริเวณขมับ เบ้าตา หรือท้ายทอย มักสัมพันธ์กับการกระตุ้นของระบบประสาทหลอดเลือดสมอง ความล้า การอดนอน หรือความตึงตัวของกล้ามเนื้อรอบศีรษะ',
     differentials: [
       { condition: 'ปวดศีรษะจากกล้ามเนื้อตึงตัว (Tension-Type Headache)', probability: 'High' },
       { condition: 'ไซนัสอักเสบเฉียบพลัน (Acute Sinusitis)', probability: 'Medium' },
       { condition: 'ภาวะสายตาล้าจากการจ้องหน้าจอ (Computer Vision Syndrome)', probability: 'Low' }
     ],
-    triage: '1. พักสายตาและนอนพักในห้องที่มืด เงียบ และอากาศถ่ายเทสะดวก 2. ประคบเย็นบริเวณหน้าผากหรือขมับ (หรือประคบอุ่นบริเวณท้ายทอยหากปวดตึงต้นคอ) นาน 15-20 นาที 3. ดื่มน้ำสะอาดให้เพียงพอและหลีกเลี่ยงแสงจ้าหรือเสียงดัง',
-    medsAdult: [
+    triage: '1. พักสายตาและนอนพักในห้องที่มืด เงียบ และอากาศถ่ายเทสะดวก 2. ประคบเย็นบริเวณหน้าผากหรือขมับนาน 15-20 นาที 3. ดื่มน้ำสะอาดให้เพียงพอและหลีกเลี่ยงแสงจ้า',
+    meds: [
       { name: 'Paracetamol 500 mg', dosage: 'รับประทาน 1-2 เม็ด ทันทีที่เริ่มมีอาการปวดศีรษะ', warning: 'การรับประทานยาตั้งแต่ระยะเริ่มปวดจะช่วยระงับอาการไมเกรนได้ดีกว่าปล่อยให้ปวดรุนแรง' },
-      { name: 'Ibuprofen 400 mg (กรณีไม่มีประวัติแพ้ยาหรือโรคกระเพาะ)', dosage: 'รับประทานครั้งละ 1 เม็ด หลังอาหารทันที', warning: 'ห้ามใช้ในผู้ที่สงสัยไข้เลือดออก ผู้ที่มีแผลในกระเพาะอาหาร หรือผู้ที่แพ้ยากลุ่ม NSAIDs' }
-    ],
-    medsBaby: [
-      { name: 'Paracetamol Syrup สำหรับเด็ก', dosage: 'ขนาด 10-15 มก./กก. ทุก 4-6 ชม. เมื่อมีอาการปวด', warning: 'ให้น้องนอนพักในห้องที่เงียบและสังเกตอาการอาเจียนหรือไข้ร่วมด้วย' }
+      { name: 'Ibuprofen 400 mg (หากไม่มีประวัติแพ้ยากลุ่ม NSAIDs)', dosage: 'รับประทานครั้งละ 1 เม็ด หลังอาหารทันที', warning: 'ห้ามใช้ในผู้ที่สงสัยไข้เลือดออก ผู้ที่มีแผลในกระเพาะอาหาร หรือแพ้ยากลุ่ม NSAIDs' }
     ],
     warnings: [
       'ปวดศีรษะรุนแรงเฉียบพลันที่สุดในชีวิต (Thunderclap Headache)',
       'ปวดศีรษะร่วมกับมีไข้สูง คอแข็งก้มคอไม่ได้ หรืออาเจียนพุ่ง',
       'มีอาการเห็นภาพซ้อน แขนขาอ่อนแรง พูดไม่ชัด หรือซึมลง'
-    ]
-  },
-  {
-    id: 'neuro_vertigo',
-    keywords: ['บ้านหมุน', 'เวียนหัว', 'เวียนศีรษะ', 'โคลงเคลง', 'ทรงตัวไม่อยู่', 'ตะกอนหินปูน'],
-    urgency: 'Caution',
-    specialistAdult: 'แพทย์โสต ศอ นาสิก (ENT) / อายุรแพทย์ระบบประสาท',
-    specialistBaby: 'กุมารแพทย์ทั่วไป',
-    condition: 'ภาวะเวียนศีรษะบ้านหมุนจากหินปูนในหูชั้นในเคลื่อน หรือน้ำในหูไม่เท่ากัน (BPPV / Peripheral Vertigo)',
-    baseConfidence: 85,
-    explanation: 'อาการเวียนศีรษะรู้สึกเหมือนสิ่งแวดล้อมหมุนรอบตัว โดยเฉพาะเวลาเปลี่ยนท่าทางของศีรษะ เช่น ล้มตัวนอน ลุกจากเตียง หรือหันหน้าเร็วๆ มักเกิดความผิดปกติของอวัยวะทรงตัวในหูชั้นใน',
-    differentials: [
-      { condition: 'โรคตะกอนหินปูนในหูชั้นในหลุด (BPPV)', probability: 'High' },
-      { condition: 'โรคน้ำในหูชั้นในผิดปกติ (Meniere’s Disease)', probability: 'Medium' },
-      { condition: 'เส้นประสาทการทรงตัวอักเสบ (Vestibular Neuritis)', probability: 'Low' }
     ],
-    triage: '1. เมื่อมีอาการบ้านหมุนให้นั่งหรือนอนนิ่งๆ ทันที หลับตาหรือมองจุดนิ่งๆ เพื่อป้องกันการหกล้ม 2. หลีกเลี่ยงการก้มเงยหรือหันศีรษะอย่างรวดเร็ว 3. นอนหนุนหมอนสูงเล็กน้อยและงดขับขี่ยานพาหนะจนกว่าอาการจะหายสนิท',
-    medsAdult: [
-      { name: 'Dimenhydrinate 50 mg (ยาบรรเทาอาการเวียนศีรษะ/คลื่นไส้)', dosage: 'รับประทานครั้งละ 1 เม็ด ทุก 6-8 ชั่วโมง เมื่อมีอาการ', warning: 'ยานี้ทำให้ง่วงซึมมาก ห้ามขับรถหรือทำงานเกี่ยวกับเครื่องจักรหลังรับประทาน' },
-      { name: 'Betahistine (Serc) 6-16 mg', dosage: 'รับประทานหลังอาหารตามคำแนะนำของแพทย์หรือเภสัชกร', warning: 'ระวังการใช้ในผู้ป่วยโรคหอบหืดหรือแผลในกระเพาะอาหาร' }
-    ],
-    medsBaby: [
-      { name: 'ให้นอนพักในท่าที่มั่นคงและปรึกษากุมารแพทย์', dosage: 'หลีกเลี่ยงการให้ยาแก้เมาหรือยาแก้เวียนศีรษะผู้ใหญ่ในเด็กเล็ก', warning: 'สังเกตว่ามีอาการไข้ ดึงหู หรืออาเจียนร่วมด้วยหรือไม่' }
-    ],
-    warnings: [
-      'เวียนศีรษะร่วมกับเดินเซรุนแรง พูดไม่ชัด หรือแขนขาชา/อ่อนแรง',
-      'สูญเสียการได้ยินเฉียบพลัน หรือมีเสียงดังในหูอย่างรุนแรง',
-      'อาเจียนติดต่อกันจนดื่มน้ำไม่ได้'
+    references: [
+      { title: 'สมาคมประสาทวิทยาแห่งประเทศไทย (Neurological Society of Thailand)', url: 'http://www.neurothai.org' }
     ]
   },
   {
     id: 'derm_skin_rash_allergy',
     keywords: ['ผื่น', 'คัน', 'ลมพิษ', 'ตุ่ม', 'แพ้', 'ผิวแดง', 'แผล', 'แมลงกัด', 'ตุ่มน้ำ', 'ผิวอักเสบ', 'บวมแดง'],
     urgency: 'Routine',
-    specialistAdult: 'ตจแพทย์ (แพทย์เฉพาะทางโรคผิวหนัง - Dermatologist)',
-    specialistBaby: 'กุมารแพทย์เฉพาะทางโรคผิวหนังและภูมิแพ้ในเด็ก',
-    condition: 'ภาวะผิวหนังอักเสบจากภูมิแพ้ / ลมพิษ หรือปฏิกิริยาอักเสบของผิวหนัง (Acute Contact Dermatitis / Urticaria)',
+    specialist: 'ตจแพทย์ (แพทย์เฉพาะทางโรคผิวหนัง - Dermatologist)',
+    condition: 'ภาวะผิวหนังอักเสบจากภูมิแพ้ / ลมพิษ หรือปฏิกิริยาอักเสบของผิวหนัง (Contact Dermatitis / Urticaria)',
     baseConfidence: 86,
-    explanation: 'ลักษณะผื่นแดง ตุ่มนูน หรืออาการคันบริเวณผิวหนัง เกิดจากปฏิกิริยาการหลั่งสารฮิสตามีนและการอักเสบของชั้นผิวหนัง ซึ่งอาจถูกกระตุ้นจากสารก่อภูมิแพ้ การสัมผัส แมลงสัตว์กัดต่อย หรือการเปลี่ยนแปลงของอุณหภูมิ',
+    explanation: 'ลักษณะผื่นแดง ตุ่มนูน หรืออาการคันบริเวณผิวหนัง เกิดจากปฏิกิริยาการหลั่งสารฮิสตามีนและการอักเสบของชั้นผิวหนัง ซึ่งอาจถูกกระตุ้นจากสารก่อภูมิแพ้ การสัมผัส หรือแมลงสัตว์กัดต่อย',
     differentials: [
       { condition: 'ผื่นลมพิษเฉียบพลัน (Acute Urticaria)', probability: 'High' },
-      { condition: 'ผื่นแพ้สัมผัสหรือผิวหนังอักเสบ (Allergic/Irritant Contact Dermatitis)', probability: 'Medium' },
+      { condition: 'ผื่นแพ้สัมผัสหรือผิวหนังอักเสบ (Allergic Contact Dermatitis)', probability: 'Medium' },
       { condition: 'การติดเชื้อที่ผิวหนังหรืองูสวัดระยะเริ่มต้น', probability: 'Low' }
     ],
-    triage: '1. หลีกเลี่ยงการเกาหรือขัดถูบริเวณผื่นเพื่อป้องกันการติดเชื้อแบคทีเรียแทรกซ้อน 2. ประคบเย็นด้วยผ้าสะอาดชุบน้ำเย็นบริเวณที่คันหรือบวมแดงนาน 10-15 นาที 3. ใช้สบู่อ่อนปราศจากน้ำหอมและสังเกตว่าผื่นลามเร็วหรือมีอาการบวมที่ริมฝีปาก/เปลือกตาหรือไม่',
-    medsAdult: [
+    triage: '1. หลีกเลี่ยงการเกาเพื่อป้องกันการติดเชื้อแบคทีเรียแทรกซ้อน 2. ประคบเย็นบริเวณที่คันหรือบวมแดงนาน 10-15 นาที 3. ใช้สบู่อ่อนปราศจากน้ำหอมและสังเกตอาการบวมที่ริมฝีปาก/เปลือกตา',
+    meds: [
       { name: 'Cetirizine 10 mg หรือ Loratadine 10 mg (ยาแก้แพ้แก้คัน)', dosage: 'รับประทานครั้งละ 1 เม็ด วันละ 1 ครั้ง', warning: 'ช่วยลดอาการคันและยุบผื่นลมพิษได้ดีโดยทำให้ง่วงน้อย' },
-      { name: 'Calamine Lotion หรือยาทาลดการอักเสบผิวหนัง', dosage: 'ทาบางๆ บริเวณผื่นคัน วันละ 2-3 ครั้ง', warning: 'หลีกเลี่ยงการทายาสเตียรอยด์บริเวณผิวเปิด แผลมีหนอง หรือรอบดวงตา' }
-    ],
-    medsBaby: [
-      { name: 'Calamine Lotion หรือมอยส์เจอไรเซอร์สูตรผิวแพ้ง่ายสำหรับเด็ก', dosage: 'ทาปลอบประโลมผิวบริเวณที่ระคายเคือง วันละ 2-3 ครั้ง', warning: 'ตัดเล็บน้องให้สั้นเพื่อป้องกันการเกาจนเป็นแผลติดเชื้อ และปรึกษากุมารแพทย์หากผื่นกระจายทั่วตัว' }
+      { name: 'Calamine Lotion หรือยาทาลดการอักเสบผิวหนัง', dosage: 'ทาบางๆ บริเวณผื่นคัน วันละ 2-3 ครั้ง', warning: 'หลีกเลี่ยงการทายาสเตียรอยด์บริเวณแผลเปิดหรือรอบดวงตา' }
     ],
     warnings: [
       'มีอาการแพ้รุนแรง (Anaphylaxis): ปากบวม ตาบวม หายใจติดขัด แน่นหน้าอก หรือเสียงแหบ',
       'ผื่นกลายเป็นตุ่มหนอง ปวดบวมร้อนลามเร็ว หรือมีไข้สูงร่วมด้วย',
       'มีผื่นพองลอกตามเยื่อบุตา ปาก หรืออวัยวะเพศ'
+    ],
+    references: [
+      { title: 'สถาบันโรคผิวหนัง กรมการแพทย์ กระทรวงสาธารณสุข (Institute of Dermatology)', url: 'https://www.iod.go.th' },
+      { title: 'สมาคมแพทย์ผิวหนังแห่งประเทศไทย (Dermatological Society of Thailand)', url: 'https://www.dst.or.th' }
     ]
   },
   {
     id: 'msk_pain_office_syndrome',
     keywords: ['ปวดหลัง', 'ปวดคอ', 'ปวดบ่า', 'ปวดไหล่', 'ปวดเมื่อย', 'ออฟฟิศซินโดรม', 'ปวดเอว', 'ปวดข้อ', 'ปวดเข่า', 'เคล็ดขัดยอก', 'กล้ามเนื้ออักเสบ'],
     urgency: 'Routine',
-    specialistAdult: 'แพทย์เวชศาสตร์ฟื้นฟู / ศัลยแพทย์ออร์โธปิดิกส์ (กระดูกและข้อ)',
-    specialistBaby: 'กุมารแพทย์โรคกระดูกและข้อ',
+    specialist: 'แพทย์เวชศาสตร์ฟื้นฟู / ศัลยแพทย์ออร์โธปิดิกส์ (กระดูกและข้อ)',
     condition: 'กลุ่มอาการปวดกล้ามเนื้อและพังผืด หรือกล้ามเนื้ออักเสบจากการใช้งาน (Myofascial Pain Syndrome / Muscle Strain)',
     baseConfidence: 87,
-    explanation: 'อาการปวดตึงบริเวณคอ บ่า ไหล่ หลัง หรือข้อต่อ มักเกิดจากการหดเกร็งสะสมของจุดกดเจ็บในกล้ามเนื้อ (Trigger Points) หรือการบาดเจ็บของเส้นใยกล้ามเนื้อและเอ็นจากการอยู่ในท่าเดิมนานๆ หรือการยกของหนัก',
+    explanation: 'อาการปวดตึงบริเวณคอ บ่า ไหล่ หลัง หรือข้อต่อ มักเกิดจากการหดเกร็งสะสมของจุดกดเจ็บในกล้ามเนื้อ (Trigger Points) หรือการบาดเจ็บของเส้นใยกล้ามเนื้อและเอ็นจากการอยู่ในท่าเดิมนานๆ',
     differentials: [
       { condition: 'กล้ามเนื้อและเส้นเอ็นอักเสบเฉียบพลัน (Acute Muscle Strain)', probability: 'High' },
       { condition: 'ภาวะหมอนรองกระดูกสันหลังเคลื่อนกดทับเส้นประสาท (Herniated Disc)', probability: 'Medium' },
       { condition: 'ข้ออักเสบหรือเก๊าท์ (Arthritis)', probability: 'Low' }
     ],
-    triage: '1. พักการใช้งานกล้ามเนื้อส่วนที่ปวดและปรับสรีระท่านั่งทำงานให้เหมาะสม 2. หากเพิ่งบาดเจ็บใหม่ภายใน 24-48 ชั่วโมงให้ประคบเย็น หากเป็นอาการปวดตึงเรื้อรังให้ประคบอุ่นครั้งละ 15-20 นาที 3. ยืดเหยียดกล้ามเนื้อเบาๆ ทุก 1 ชั่วโมง',
-    medsAdult: [
-      { name: 'Paracetamol 500 mg หรือยาคลายกล้ามเนื้อ (เช่น Orphenadrine + Paracetamol)', dosage: 'รับประทานครั้งละ 1 เม็ด วันละ 3 ครั้ง หลังอาหาร', warning: 'ยาคลายกล้ามเนื้ออาจทำให้ปากแห้งและง่วงซึม ควรระวังการขับขี่' },
-      { name: 'เจลทาบรรเทาอาการปวดและลดการอักเสบเฉพาะที่ (Topical Analgesic Gel)', dosage: 'ทาและนวดเบาๆ บริเวณที่ปวด วันละ 3-4 ครั้ง', warning: 'ห้ามทาบริเวณที่มีแผลเปิดหรือผิวหนังถลอก' }
-    ],
-    medsBaby: [
-      { name: 'ประคบเย็น/อุ่นตามระยะอาการ และสังเกตการลงน้ำหนักขาของเด็ก', dosage: 'ให้พักการวิ่งหรือกระโดดชั่วคราว', warning: 'หากเด็กไม่ยอมลงน้ำหนักขา ข้อบวมแดงร้อน หรือมีไข้ร่วมด้วย ควรพบกุมารแพทย์ทันที' }
+    triage: '1. พักการใช้งานกล้ามเนื้อส่วนที่ปวดและปรับสรีระท่านั่งทำงาน 2. บาดเจ็บใหม่ภายใน 48 ชม. ให้ประคบเย็น หากปวดตึงเรื้อรังให้ประคบอุ่นครั้งละ 15-20 นาที 3. ยืดเหยียดกล้ามเนื้อเบาๆ ทุก 1 ชั่วโมง',
+    meds: [
+      { name: 'Paracetamol 500 mg หรือยาคลายกล้ามเนื้อ', dosage: 'รับประทานครั้งละ 1 เม็ด ทุก 6 ชั่วโมง หลังอาหาร', warning: 'ยาคลายกล้ามเนื้ออาจทำให้ง่วงซึม ควรระวังการขับขี่ยานพาหนะ' },
+      { name: 'เจลทาบรรเทาอาการปวดและลดการอักเสบเฉพาะที่', dosage: 'ทาและนวดเบาๆ บริเวณที่ปวด วันละ 3-4 ครั้ง', warning: 'ห้ามทาบริเวณที่มีแผลเปิดหรือผิวหนังถลอก' }
     ],
     warnings: [
-      'ปวดร้าวลงแขนหรือขา ร่วมกับอาการชา หรือกล้ามเนื้ออ่อนแรงยกเท้าไม่ขึ้น',
+      'ปวดร้าวลงแขนหรือขา ร่วมกับอาการชา หรือกล้ามเนื้ออ่อนแรงกระดกข้อเท้าไม่ขึ้น',
       'มีปัญหาการกลั้นปัสสาวะหรืออุจจาระไม่อยู่ หรือชาบริเวณรอบก้นกบ',
       'ข้อบวมแดงร้อนจัดร่วมกับมีไข้สูง'
-    ]
-  },
-  {
-    id: 'uro_uti',
-    keywords: ['ปัสสาวะแสบขัด', 'ฉี่แสบ', 'ฉี่บ่อย', 'ปัสสาวะไม่สุด', 'ปัสสาวะขุ่น', 'ฉี่เป็นเลือด', 'กระเพาะปัสสาวะ'],
-    urgency: 'Caution',
-    specialistAdult: 'อายุรแพทย์ทั่วไป / ศัลยแพทย์ระบบทางเดินปัสสาวะ (Urologist)',
-    specialistBaby: 'กุมารแพทย์โรคไตและทางเดินปัสสาวะ',
-    condition: 'โรคกระเพาะปัสสาวะอักเสบ หรือการติดเชื้อระบบทางเดินปัสสาวะ (Acute Cystitis / Urinary Tract Infection - UTI)',
-    baseConfidence: 88,
-    explanation: 'อาการปัสสาวะแสบขัด ปัสสาวะบ่อยครั้งละน้อยๆ รู้สึกปัสสาวะไม่สุด หรือปวดหน่วงท้องน้อย เกิดจากการอักเสบติดเชื้อแบคทีเรียในกระเพาะปัสสาวะ ซึ่งมักสัมพันธ์กับการกลั้นปัสสาวะหรือการดื่มน้ำน้อย',
-    differentials: [
-      { condition: 'กรวยไตอักเสบเฉียบพลัน (Acute Pyelonephritis)', probability: 'Medium' },
-      { condition: 'นิ่วในระบบทางเดินปัสสาวะ (Urinary Calculi)', probability: 'Medium' },
-      { condition: 'ท่อปัสสาวะอักเสบ (Urethritis)', probability: 'Low' }
     ],
-    triage: '1. ดื่มน้ำสะอาดเพิ่มขึ้นเป็นวันละ 2-2.5 ลิตร เพื่อช่วยชะล้างเชื้อแบคทีเรียออกจากกระเพาะปัสสาวะ 2. ห้ามกลั้นปัสสาวะเด็ดขาด 3. ควรพบแพทย์เพื่อตรวจปัสสาวะ (Urinalysis) และรับยาปฏิชีวนะที่ตรงกับเชื้อให้ครบโดส',
-    medsAdult: [
-      { name: 'พบแพทย์หรือเภสัชกรเพื่อรับยาปฏิชีวนะฆ่าเชื้อทางเดินปัสสาวะ', dosage: 'ต้องรับประทานติดต่อกันจนครบ 3-7 วันตามแพทย์สั่ง', warning: 'ไม่ควรซื้อยาปฏิชีวนะกินเองเพียง 1-2 มื้อแล้วหยุด เพราะจะทำให้เกิดเชื้อดื้อยา' },
-      { name: 'Paracetamol 500 mg', dosage: 'รับประทานบรรเทาอาการปวดหน่วงท้องน้อยหรือไข้', warning: 'หลีกเลี่ยงเครื่องดื่มแอลกอฮอล์และคาเฟอีนที่จะระคายเคืองกระเพาะปัสสาวะ' }
-    ],
-    medsBaby: [
-      { name: 'พาพบกุมารแพทย์เพื่อตรวจปัสสาวะ (Urine Analysis)', dosage: 'การติดเชื้อทางเดินปัสสาวะในเด็กเล็กต้องได้รับยาปฏิชีวนะภายใต้การดูแลของแพทย์', warning: 'ทำความสะอาดจุดซ่อนเร้นจากด้านหน้าไปด้านหลังเสมอและเปลี่ยนผ้าอ้อมบ่อยๆ' }
-    ],
-    warnings: [
-      'มีไข้สูง หนาวสั่น ร่วมกับปวดบั้นเอวหรือสีข้าง (สงสัยเชื้อลามขึ้นกรวยไต)',
-      'ปัสสาวะเป็นเลือดสด หรือปัสสาวะไม่ออกเลย',
-      'คลื่นไส้อาเจียนรุนแรง อ่อนเพลียมาก'
-    ]
-  },
-  {
-    id: 'eye_ent_conjunctivitis_otitis',
-    keywords: ['ตาแดง', 'เคืองตา', 'ขี้ตา', 'ปวดตา', 'ปวดหู', 'หูอื้อ', 'น้ำไหลจากหู'],
-    urgency: 'Caution',
-    specialistAdult: 'จักษุแพทย์ (Ophthalmologist) / แพทย์โสต ศอ นาสิก (ENT)',
-    specialistBaby: 'กุมารแพทย์ / จักษุแพทย์เด็ก',
-    condition: 'เยื่อบุตาอักเสบ (ตาแดง) หรือภาวะอักเสบของระบบตา หู คอ จมูก (Acute Conjunctivitis / Otitis)',
-    baseConfidence: 85,
-    explanation: 'อาการตาแดง เคืองตา มีขี้ตา หรืออาการปวดตึงบริเวณช่องหู เกิดจากการอักเสบติดเชื้อไวรัส/แบคทีเรีย หรือการระคายเคืองจากภูมิแพ้บริเวณเยื่อบุผิวที่บอบบาง',
-    differentials: [
-      { condition: 'เยื่อบุตาอักเสบจากไวรัสหรือภูมิแพ้ (Viral / Allergic Conjunctivitis)', probability: 'High' },
-      { condition: 'หูชั้นกลางหรือหูชั้นนอกอักเสบ (Acute Otitis Media / Externa)', probability: 'Medium' },
-      { condition: 'กระจกตาถลอกหรือสิ่งแปลกปลอมเข้าตา (Corneal Abrasion)', probability: 'Low' }
-    ],
-    triage: '1. ห้ามขยี้ตาหรือแคะหูโดยเด็ดขาด และล้างมือฟอกสบู่ให้สะอาดอยู่เสมอ 2. ใช้สำลีชุบน้ำเกลือปราศจากเชื้อ (Normal Saline) เช็ดทำความสะอาดขอบตาอย่างเบามือ 3. งดใส่คอนแทคเลนส์และแยกของใช้ส่วนตัว เช่น ผ้าเช็ดหน้า หมอน',
-    medsAdult: [
-      { name: 'น้ำตาเทียมปราศจากสารกันเสีย (Artificial Tears) หรือน้ำเกลือล้างตา', dosage: 'หยอดเพิ่มความชุ่มชื้นและชะล้างสิ่งระคายเคือง วันละ 4-6 ครั้ง', warning: 'ห้ามซื้อยาหยอดตาที่มีส่วนผสมของสเตียรอยด์มาหยอดเองเด็ดขาด เพราะอาจทำให้แผลที่กระจกตาลุกลาม' }
-    ],
-    medsBaby: [
-      { name: 'สำลีชุบน้ำเกลือปราศจากเชื้อ (0.9% Normal Saline)', dosage: 'เช็ดคราบขี้ตาจากหัวตาไปหางตาแล้วทิ้งสำลีแผ่นต่อแผ่น', warning: 'หากมีขี้ตาสีเหลืองเขียวปริมาณมาก หรือน้องดึงหูร้องกวนมีไข้ ควรพบกุมารแพทย์เพื่อรับยาหยอดหรือยาฆ่าเชื้อ' }
-    ],
-    warnings: [
-      'ตามัวลงเฉียบพลัน มองเห็นภาพเบลอ หรือสู้แสงไม่ได้เลย',
-      'ปวดลูกตาหรือปวดหูอย่างรุนแรง ร่วมกับมีหนองหรือเลือดไหลออกมา',
-      'เปลือกตาบวมแดงลามไปถึงโหนกแก้มพร้อมมีไข้สูง'
+    references: [
+      { title: 'ราชวิทยาลัยแพทย์ออร์โธปิดิกส์แห่งประเทศไทย (RCOST)', url: 'https://www.rcost.or.th' },
+      { title: 'กรมอนามัย กระทรวงสาธารณสุข - การป้องกันออฟฟิศซินโดรม', url: 'https://anamai.moph.go.th' }
     ]
   }
 ];
 
-// Intelligent Local XAI Diagnostic Synthesis
-function runLocalClinicalXAI(activeUser, duration, symptomsText, imageMetrics) {
+function runLocalClinicalXAI(duration, symptomsText, imageMetrics, vitals) {
   const text = (symptomsText || '').toLowerCase().trim();
-  const isBaby = activeUser === 'Baby';
 
-  // Score each condition cluster
   let bestMatch = null;
   let maxScore = 0;
 
   for (const item of CLINICAL_KNOWLEDGE_BASE) {
     let score = 0;
     for (const kw of item.keywords) {
-      if (text.includes(kw.toLowerCase())) {
-        score += 3;
-      }
-    }
-    if (isBaby && item.id === 'pediatric_hfmd_roseola' && (text.includes('ผื่น') || text.includes('ไข้') || text.includes('ตุ่ม'))) {
-      score += 4;
+      if (text.includes(kw.toLowerCase())) score += 3;
     }
     if (imageMetrics && item.id === 'derm_skin_rash_allergy') {
       score += 4;
@@ -592,7 +457,6 @@ function runLocalClinicalXAI(activeUser, duration, symptomsText, imageMetrics) {
     }
   }
 
-  // Fallback general comprehensive clinical evaluation if no exact keyword cluster hit
   if (!bestMatch) {
     if (imageMetrics) {
       bestMatch = CLINICAL_KNOWLEDGE_BASE.find((x) => x.id === 'derm_skin_rash_allergy');
@@ -600,70 +464,87 @@ function runLocalClinicalXAI(activeUser, duration, symptomsText, imageMetrics) {
       bestMatch = {
         id: 'general_triage',
         urgency: duration === 'มากกว่า 1 สัปดาห์' || duration === 'เป็นๆ หายๆ มานานแล้ว' ? 'Caution' : 'Routine',
-        specialistAdult: 'อายุรแพทย์ทั่วไป / แพทย์เวชศาสตร์ครอบครัว',
-        specialistBaby: 'กุมารแพทย์ทั่วไป (General Pediatrician)',
-        condition: isBaby
-          ? 'กลุ่มอาการไม่สบายเบื้องต้นในเด็กที่ต้องเฝ้าระวังอาการเปลี่ยนแปลง (Pediatric Clinical Observation Syndrome)'
-          : 'กลุ่มอาการผิดปกติทางคลินิกเบื้องต้นที่ควรเฝ้าระวังและติดตามอาการ (General Clinical Syndrome)',
-        baseConfidence: 82,
-        explanation: `จากข้อมูลอาการ "${symptomsText || 'ตามที่ระบุ'}" ร่วมกับระยะเวลา "${duration}" ของคุณ ${activeUser} ระบบประเมินว่าอาจเกิดจากการอักเสบหรือความไม่สมดุลของร่างกายในระยะเริ่มต้น ซึ่งควรติดตามสัญญาณชีพและอาการร่วมอย่างใกล้ชิด`,
+        specialist: 'อายุรแพทย์ทั่วไป / แพทย์เวชศาสตร์ครอบครัว',
+        condition: 'กลุ่มอาการผิดปกติทางคลินิกเบื้องต้นที่ควรเฝ้าระวังและติดตามอาการ (General Clinical Syndrome)',
+        baseConfidence: 83,
+        explanation: `จากข้อมูลอาการ "${symptomsText || 'ตามที่ระบุ'}" ร่วมกับระยะเวลา "${duration}" ระบบประเมินว่าอาจเกิดจากการอักเสบหรือความไม่สมดุลของร่างกายในระยะเริ่มต้น ซึ่งควรติดตามสัญญาณชีพและอาการร่วมอย่างใกล้ชิด`,
         differentials: [
-          { condition: 'ภาวะติดเชื้อไวรัสหรือการอักเสบในระยะเริ่มต้น (Early Viral / Inflammatory Syndrome)', probability: 'Medium' },
-          { condition: 'ภาวะอ่อนล้าจากการพักผ่อนไม่เพียงพอหรือความเครียดสะสม (Fatigue / Stress Response)', probability: 'Medium' },
+          { condition: 'ภาวะติดเชื้อไวรัสหรือการอักเสบในระยะเริ่มต้น (Early Viral Syndrome)', probability: 'Medium' },
+          { condition: 'ภาวะอ่อนล้าจากการพักผ่อนไม่เพียงพอ (Fatigue Response)', probability: 'Medium' },
           { condition: 'ภาวะภูมิแพ้หรือการระคายเคืองจากสิ่งแวดล้อม', probability: 'Low' }
         ],
-        triage: '1. พักผ่อนให้เพียงพอ ดื่มน้ำสะอาดอย่างน้อยวันละ 8-10 แก้ว และรับประทานอาหารที่สุกสะอาดย่อยง่าย 2. วัดอุณหภูมิร่างกายและจดบันทึกความถี่ของอาการเช้า-เย็น 3. หากอาการไม่ดีขึ้นภายใน 48-72 ชั่วโมง หรือมีอาการรุนแรงขึ้น ควรเข้าพบแพทย์เพื่อตรวจร่างกายละเอียด',
-        medsAdult: [
-          { name: 'Paracetamol 500 mg (กรณีมีอาการปวดหรือมีไข้ร่วมด้วย)', dosage: 'รับประทานครั้งละ 1 เม็ด ทุก 4-6 ชั่วโมง เมื่อมีอาการ', warning: 'หลีกเลี่ยงการใช้ยาปฏิชีวนะหรือยาแก้ปวดกลุ่มรุนแรงเองโดยยังไม่ได้รับการตรวจยืนยัน' }
-        ],
-        medsBaby: [
-          { name: 'การดูแลประคับประคองตามอาการและจิบน้ำ/นมให้เพียงพอ', dosage: 'วัดอุณหภูมิร่างกายทุก 4-6 ชั่วโมง', warning: 'ในเด็กเล็กควรปรึกษากุมารแพทย์หรือเภสัชกรก่อนให้ยาทุกชนิด' }
+        triage: '1. พักผ่อนให้เพียงพอ ดื่มน้ำสะอาดอย่างน้อยวันละ 8-10 แก้ว และรับประทานอาหารที่สุกสะอาดย่อยง่าย 2. วัดอุณหภูมิร่างกายและจดบันทึกความถี่ของอาการเช้า-เย็น 3. หากอาการไม่ดีขึ้นภายใน 48-72 ชั่วโมง ควรเข้าพบแพทย์เพื่อตรวจร่างกายละเอียด',
+        meds: [
+          { name: 'Paracetamol 500 mg (กรณีมีอาการปวดหรือมีไข้ร่วมด้วย)', dosage: 'รับประทานครั้งละ 1 เม็ด ทุก 4-6 ชั่วโมง เมื่อมีอาการ', warning: 'หลีกเลี่ยงการใช้ยาปฏิชีวนะเองโดยยังไม่ได้รับการตรวจยืนยันจากแพทย์' }
         ],
         warnings: [
           'มีไข้สูงลอยเกิน 38.5 °C หรือหนาวสั่น',
           'มีอาการหอบเหนื่อย หน้ามืด ซึมลง หรือทานอาหารและน้ำไม่ได้',
           'อาการปวดหรือความผิดปกติทวีความรุนแรงขึ้นอย่างรวดเร็ว'
+        ],
+        references: [
+          { title: 'กรมการแพทย์ กระทรวงสาธารณสุข (Department of Medical Services)', url: 'https://www.dms.go.th' },
+          { title: 'กรมควบคุมโรค กระทรวงสาธารณสุข (DDC MOPH)', url: 'https://ddc.moph.go.th' }
         ]
       };
     }
   }
 
-  // Adjust urgency & confidence dynamically based on duration & patient
   let urgency = bestMatch.urgency;
   let confidence = bestMatch.baseConfidence;
 
+  // Evaluate Vital Signs (Temp, HR, SpO2)
+  const tempVal = parseFloat(vitals?.temp);
+  const hrVal = parseFloat(vitals?.hr);
+  const spo2Val = parseFloat(vitals?.spo2);
+  let vitalsNotes = [];
+
+  if (!isNaN(tempVal) && tempVal > 0) {
+    if (tempVal >= 39.2) {
+      vitalsNotes.push(`ตรวจพบไข้สูง (${tempVal} °C) ต้องระวังการติดเชื้อรุนแรง`);
+      if (urgency === 'Routine' || urgency === 'Caution') urgency = 'Urgent';
+      confidence = Math.min(96, confidence + 3);
+    } else if (tempVal >= 37.8) {
+      vitalsNotes.push(`มีไข้ (${tempVal} °C)`);
+    } else {
+      vitalsNotes.push(`อุณหภูมิปกติ (${tempVal} °C)`);
+    }
+  }
+  if (!isNaN(spo2Val) && spo2Val > 0) {
+    if (spo2Val < 94) {
+      vitalsNotes.push(`ค่าออกซิเจนในเลือดต่ำผิดปกติ (SpO2 ${spo2Val}%) เข้าเกณฑ์พร่องออกซิเจน ต้องพบแพทย์ฉุกเฉิน`);
+      urgency = 'Critical';
+    } else {
+      vitalsNotes.push(`ออกซิเจนปลายนิ้วปกติ (SpO2 ${spo2Val}%)`);
+    }
+  }
+  if (!isNaN(hrVal) && hrVal > 0) {
+    if (hrVal >= 125) {
+      vitalsNotes.push(`อัตราการเต้นหัวใจเร็วกว่าเกณฑ์ (${hrVal} BPM)`);
+      if (urgency === 'Routine') urgency = 'Caution';
+    } else {
+      vitalsNotes.push(`ชีพจร (${hrVal} BPM)`);
+    }
+  }
+
   if (duration === 'มากกว่า 1 สัปดาห์' || duration === 'เป็นๆ หายๆ มานานแล้ว') {
     if (urgency === 'Routine') urgency = 'Caution';
-    confidence = Math.min(95, confidence + 3);
+    confidence = Math.min(95, confidence + 2);
   }
-  if (isBaby && urgency === 'Routine' && (text.includes('ไข้สูง') || text.includes('ซึม') || text.includes('หอบ'))) {
-    urgency = 'Urgent';
-  }
+
+  let detailedExplanation = `ระยะเวลาที่มีอาการ: ${duration}${symptomsText ? ` | อาการที่พบ: "${symptomsText}"` : ''}${vitalsNotes.length ? ` | สัญญาณชีพ: ${vitalsNotes.join(', ')}` : ''} — ${bestMatch.explanation}`;
   if (imageMetrics) {
-    confidence = Math.min(96, confidence + 4);
+    detailedExplanation += ` [ผลวิเคราะห์ภาพถ่ายทางคลินิก: ${imageMetrics.visualFinding}]`;
   }
 
-  const specialist = isBaby ? bestMatch.specialistBaby : bestMatch.specialistAdult;
-  const meds = isBaby ? bestMatch.medsBaby : bestMatch.medsAdult;
-
-  let detailedExplanation = `ผู้ป่วย: คุณ ${activeUser} (${isBaby ? 'กลุ่มกุมารเวช/เด็ก' : 'ผู้ใหญ่'}) | ระยะเวลา: ${duration}${symptomsText ? ` | อาการที่ตรวจพบ: "${symptomsText}"` : ''} — ${bestMatch.explanation}`;
-  if (imageMetrics) {
-    detailedExplanation += ` [ผลวิเคราะห์ภาพถ่ายทางคลินิกด้วย Computer Vision: ${imageMetrics.visualFinding}]`;
-  }
-
-  const durationAdvice =
-    duration === 'มากกว่า 1 สัปดาห์' || duration === 'เป็นๆ หายๆ มานานแล้ว'
-      ? ' เนื่องจากมีอาการต่อเนื่องมาสักระยะแล้ว แนะนำให้นัดหมายพบแพทย์เฉพาะทางเพื่อตรวจหาสาเหตุเชิงลึกเพิ่มเติม'
-      : '';
-
-  const voiceSummary = `สวัสดีครับ หมอคับประเมินอาการของคุณ ${activeUser} ที่เป็นมาในระยะ ${duration} พบว่ามีความเป็นไปได้สูงสุดคือ ${bestMatch.condition} ระดับความเร่งด่วนอยู่ในเกณฑ์ ${
-    urgency === 'Critical' ? 'ฉุกเฉินวิกฤต ต้องรีบไปโรงพยาบาลทันที' :
+  const voiceSummary = `สวัสดีครับ หมอคับประเมินอาการของคุณ พบว่ามีความเป็นไปได้สูงสุดคือ ${bestMatch.condition} ระดับความเร่งด่วนอยู่ในเกณฑ์ ${
+    urgency === 'Critical' ? 'ฉุกเฉินวิกฤต ต้องรีบไปโรงพยาบาลหรือกดปุ่มฉุกเฉิน 1669 ทันที' :
     urgency === 'Urgent' ? 'เร่งด่วน ควรรีบพบแพทย์' :
     urgency === 'Caution' ? 'เฝ้าระวังใกล้ชิด' : 'ดูแลเบื้องต้นและสังเกตอาการได้'
-  } ขอให้ปฏิบัติตามแผนการดูแลและสังเกตสัญญาณเตือนนะครับ`;
+  } โปรดศึกษาคำแนะนำและปรึกษาแพทย์ก่อนตัดสินใจใช้ยานะครับ`;
 
   return {
-    specialist,
+    specialist: bestMatch.specialist,
     primary_diagnosis: {
       condition: bestMatch.condition,
       confidence,
@@ -671,58 +552,32 @@ function runLocalClinicalXAI(activeUser, duration, symptomsText, imageMetrics) {
     },
     differential_diagnoses: bestMatch.differentials,
     urgency_level: urgency,
-    triage_recommendation: bestMatch.triage + durationAdvice,
-    medications: meds,
+    triage_recommendation: bestMatch.triage,
+    medications: bestMatch.meds,
     warning_signs: bestMatch.warnings,
+    references: bestMatch.references || [
+      { title: 'กรมควบคุมโรค กระทรวงสาธารณสุข (DDC MOPH)', url: 'https://ddc.moph.go.th' }
+    ],
     voice_summary: voiceSummary
   };
 }
 
-// Generate Audio Briefing (Gemini TTS -> Server TTS -> Web Speech + Playable WAV Fallback)
 async function prepareAudioBriefing(voiceText) {
-  // Always provide a valid playable audio URL so the Voice Briefing box appears & works 100%
   state.audioUrl = createMedicalChimeWav();
   state.usingSpeechSynth = true;
 
-  // 1. If user provided a client-side Gemini API key, call Gemini 2.5 Flash TTS directly
-  if (state.apiKey) {
-    try {
-      const response = await fetch(
-        `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-tts:generateContent?key=${state.apiKey}`,
-        {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            contents: [{ parts: [{ text: `พูดด้วยน้ำเสียงคุณหมอที่เชี่ยวชาญและใจดี: ${voiceText}` }] }],
-            generationConfig: {
-              responseModalities: ['AUDIO'],
-              speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: 'Aoede' } } }
-            }
-          })
-        }
-      );
-      if (response.ok) {
-        const data = await response.json();
-        const pcmBase64 = data.candidates?.[0]?.content?.parts?.[0]?.inlineData?.data;
-        if (pcmBase64) {
-          const pcmData = new Int16Array(Uint8Array.from(atob(pcmBase64), (c) => c.charCodeAt(0)).buffer);
-          state.audioUrl = URL.createObjectURL(pcmToWav(pcmData, 24000));
-          state.usingSpeechSynth = false;
-          return;
-        }
-      }
-    } catch (err) {
-      console.warn('Direct TTS fallback to Web Speech');
-    }
-  }
-
-  // 2. Try Vercel Serverless TTS if hosted on Vercel with env key
+  const isStaticHost = location.hostname.endsWith('github.io') || location.protocol === 'file:';
+  if (!isStaticHost) {
   try {
+    const ctrl = new AbortController();
+    const t = setTimeout(() => ctrl.abort(), 1200);
     const res = await fetch('/api/triage', {
+      signal: ctrl.signal,
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ mode: 'tts', voiceText })
     });
+    clearTimeout(t);
     if (res.ok) {
       const data = await res.json();
       if (data.pcmBase64) {
@@ -732,12 +587,10 @@ async function prepareAudioBriefing(voiceText) {
         return;
       }
     }
-  } catch (e) {
-    // Offline or static GitHub Pages host - uses built-in Thai SpeechSynthesis + Chime WAV
+  } catch (e) {}
   }
 }
 
-// Toggle Voice Briefing Playback
 function toggleAudioPlayback() {
   const audioEl = document.getElementById('briefingAudio');
   if (!state.result) return;
@@ -748,9 +601,7 @@ function toggleAudioPlayback() {
       audioEl.pause();
       audioEl.currentTime = 0;
     }
-    if ('speechSynthesis' in window) {
-      window.speechSynthesis.cancel();
-    }
+    if ('speechSynthesis' in window) window.speechSynthesis.cancel();
     renderApp();
     return;
   }
@@ -767,7 +618,6 @@ function toggleAudioPlayback() {
     return;
   }
 
-  // Play soft medical intro chime AND speak Thai summary via Web Speech API
   if (audioEl && state.audioUrl) {
     audioEl.src = state.audioUrl;
     audioEl.volume = 0.35;
@@ -780,35 +630,20 @@ function toggleAudioPlayback() {
       const utter = new SpeechSynthesisUtterance(state.result.voice_summary);
       utter.lang = 'th-TH';
       utter.rate = 1.0;
-      utter.pitch = 1.0;
       const voices = window.speechSynthesis.getVoices();
       const thaiVoice = voices.find((v) => v.lang && v.lang.toLowerCase().includes('th'));
       if (thaiVoice) utter.voice = thaiVoice;
-
-      utter.onend = () => {
-        state.isPlaying = false;
-        renderApp();
-      };
-      utter.onerror = () => {
-        state.isPlaying = false;
-        renderApp();
-      };
+      utter.onend = () => { state.isPlaying = false; renderApp(); };
+      utter.onerror = () => { state.isPlaying = false; renderApp(); };
       window.speechSynthesis.speak(utter);
     } catch (e) {
-      setTimeout(() => {
-        state.isPlaying = false;
-        renderApp();
-      }, 1500);
+      setTimeout(() => { state.isPlaying = false; renderApp(); }, 1500);
     }
   } else {
-    setTimeout(() => {
-      state.isPlaying = false;
-      renderApp();
-    }, 1500);
+    setTimeout(() => { state.isPlaying = false; renderApp(); }, 1500);
   }
 }
 
-// Main Diagnostic Execution (3-Tier Hybrid Pipeline)
 async function analyzeSymptoms() {
   if (state.loading) return;
   if (!state.symptoms.trim() && !state.image) return;
@@ -825,86 +660,54 @@ async function analyzeSymptoms() {
   renderApp();
 
   let parsedResult = null;
-  let usedSource = 'หมอคับ Clinical XAI Engine';
+  let usedSource = 'หมอคับ Clinical XAI Engine v3.0';
+  const vitalsContext = `อุณหภูมิ: ${state.vitals.temp || '-'} °C, ชีพจร: ${state.vitals.hr || '-'} BPM, SpO2: ${state.vitals.spo2 || '-'}%`;
 
-  // Analyze uploaded image pixels first if present
   if (state.image && !state.imageMetrics) {
     state.imageMetrics = await analyzeImagePixels(state.image);
   }
 
-  // TIER 1: Direct Gemini API if user configured an API key
-  if (state.apiKey) {
-    const models = ['gemini-2.5-flash', 'gemini-2.0-flash', 'gemini-1.5-flash'];
-    for (const model of models) {
-      try {
-        const parts = [
-          { text: `ผู้ป่วย: ${state.activeUser}. ระยะเวลา: ${state.duration}. อาการ: ${state.symptoms || 'วิเคราะห์จากภาพถ่ายอาการ'}.` }
-        ];
-        if (state.image && state.image.includes(',')) {
-          const mimeMatch = state.image.match(/^data:(image\/[a-zA-Z0-9.+-]+);base64,/);
-          const mimeType = mimeMatch ? mimeMatch[1] : 'image/png';
-          parts.push({ inlineData: { mimeType, data: state.image.split(',')[1] } });
-        }
-
-        const res = await fetch(
-          `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${state.apiKey}`,
-          {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-              contents: [{ parts }],
-              systemInstruction: { parts: [{ text: SYSTEM_PROMPT }] },
-              generationConfig: { responseMimeType: 'application/json' }
-            })
-          }
-        );
-
-        if (res.ok) {
-          const data = await res.json();
-          let jsonString = data.candidates?.[0]?.content?.parts?.[0]?.text || '';
-          jsonString = jsonString.replace(/```json/g, '').replace(/```/g, '').trim();
-          parsedResult = JSON.parse(jsonString);
-          usedSource = `Gemini Cloud AI (${model})`;
-          break;
-        }
-      } catch (e) {
-        console.warn(`Model ${model} attempt skipped`);
-      }
-    }
-  }
-
-  // TIER 2: Vercel Serverless Endpoint (/api/triage)
-  if (!parsedResult) {
+  // TIER 1: Vercel Serverless Endpoint (skipped automatically on static GitHub Pages for instant speed)
+  const isStaticHost = location.hostname.endsWith('github.io') || location.protocol === 'file:';
+  if (!isStaticHost) {
     try {
+      const ctrl = new AbortController();
+      const timer = setTimeout(() => ctrl.abort(), 1500);
       const srvRes = await fetch('/api/triage', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          mode: 'diagnose',
-          activeUser: state.activeUser,
-          duration: state.duration,
-          symptoms: state.symptoms,
-          image: state.image,
-          systemPrompt: SYSTEM_PROMPT
-        })
-      });
-      if (srvRes.ok) {
-        const srvData = await srvRes.json();
-        if (srvData.result) {
-          parsedResult = srvData.result;
-          usedSource = `Vercel Cloud AI (${srvData.model || 'Gemini'})`;
-        }
+        signal: ctrl.signal,
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        mode: 'diagnose',
+        duration: state.duration,
+        symptoms: `${state.symptoms} [สัญญาณชีพ: ${vitalsContext}]`,
+        image: state.image,
+        systemPrompt: SYSTEM_PROMPT
+      })
+    });
+    if (srvRes.ok) {
+      const srvData = await srvRes.json();
+      clearTimeout(timer);
+      if (srvData.result) {
+        parsedResult = srvData.result;
+        usedSource = `Vercel Cloud AI (${srvData.model || 'Gemini'})`;
       }
-    } catch (e) {
-      // Static host or offline - proceed smoothly to Tier 3
     }
+  } catch (e) {}
   }
 
-  // TIER 3: Built-in Clinical XAI Medical Triage Engine (100% Guaranteed Execution)
+  // TIER 2: Built-in Clinical XAI Medical Triage Engine
   if (!parsedResult) {
-    await new Promise((r) => setTimeout(r, 650));
-    parsedResult = runLocalClinicalXAI(state.activeUser, state.duration, state.symptoms, state.imageMetrics);
-    usedSource = 'หมอคับ Clinical XAI Engine';
+    await new Promise((r) => setTimeout(r, 60));
+    parsedResult = runLocalClinicalXAI(state.duration, state.symptoms, state.imageMetrics, state.vitals);
+    usedSource = 'หมอคับ Clinical XAI Engine v3.0';
+  }
+
+  if (!parsedResult.references || !parsedResult.references.length) {
+    parsedResult.references = [
+      { title: 'กรมควบคุมโรค กระทรวงสาธารณสุข (DDC MOPH Thailand)', url: 'https://ddc.moph.go.th' },
+      { title: 'World Health Organization (WHO Clinical Guidelines)', url: 'https://www.who.int' }
+    ];
   }
 
   state.result = parsedResult;
@@ -912,11 +715,9 @@ async function analyzeSymptoms() {
 
   await prepareAudioBriefing(parsedResult.voice_summary);
 
-  // Save to patient history
   saveHistoryItem({
     id: Date.now(),
     timestamp: new Date().toLocaleString('th-TH', { hour: '2-digit', minute: '2-digit', day: '2-digit', month: 'short' }),
-    user: state.activeUser,
     duration: state.duration,
     symptoms: state.symptoms || 'วิเคราะห์จากรูปภาพอาการ',
     result: parsedResult,
@@ -935,7 +736,7 @@ function getUrgencyColor(level) {
         bg: 'bg-rose-500/10',
         border: 'border-rose-500/30',
         badge: 'bg-rose-500/20 text-rose-300',
-        labelTh: 'Critical • ฉุกเฉินวิกฤต (พบแพทย์ทันที)'
+        labelTh: 'Critical • ฉุกเฉินวิกฤต (พบแพทย์ทันที / โทร 1669)'
       };
     case 'Urgent':
       return {
@@ -972,22 +773,21 @@ function escapeHtml(str) {
     .replace(/"/g, '&quot;');
 }
 
-// Render Application UI
 function renderApp() {
-  // User Switcher Buttons
-  const btnJJ = document.getElementById('userBtnJJ');
-  const btnBaby = document.getElementById('userBtnBaby');
-  if (btnJJ && btnBaby) {
-    const activeCls = 'px-5 py-1.5 rounded-lg text-xs font-bold transition-all duration-300 bg-white/10 text-cyan-400 shadow-md';
-    const inactiveCls = 'px-5 py-1.5 rounded-lg text-xs font-bold transition-all duration-300 text-slate-500 hover:text-slate-300';
-    btnJJ.className = state.activeUser === 'JJ' ? activeCls : inactiveCls;
-    btnBaby.className = state.activeUser === 'Baby' ? activeCls : inactiveCls;
-  }
-
-  // Engine Status Pill
-  const engineBadge = document.getElementById('engineStatusText');
-  if (engineBadge) {
-    engineBadge.textContent = state.apiKey ? 'Gemini Cloud + XAI' : 'Clinical XAI Ready';
+  // Full-Screen Consent Gate Lock check
+  const consentBanner = document.getElementById('medicalDisclaimerGate');
+  if (consentBanner) {
+    if (state.disclaimerAccepted) {
+      consentBanner.classList.add('hidden');
+      consentBanner.classList.remove('flex');
+      consentBanner.style.display = 'none';
+      document.body.style.overflow = '';
+    } else {
+      consentBanner.classList.remove('hidden');
+      consentBanner.classList.add('flex');
+      consentBanner.style.display = 'flex';
+      document.body.style.overflow = 'hidden';
+    }
   }
 
   // Duration Grid
@@ -1005,22 +805,17 @@ function renderApp() {
   // Quick Symptom Chips
   const quickChipsEl = document.getElementById('quickSymptomChips');
   if (quickChipsEl) {
-    const chips = QUICK_SYMPTOMS_MAP[state.activeUser] || QUICK_SYMPTOMS_MAP.JJ;
-    quickChipsEl.innerHTML = chips.map((chip) =>
+    quickChipsEl.innerHTML = QUICK_SYMPTOMS.map((chip) =>
       `<button type="button" data-chip="${escapeHtml(chip)}" class="quick-chip text-[11px] px-2.5 py-1 rounded-lg bg-white/5 hover:bg-cyan-500/15 text-slate-400 hover:text-cyan-300 border border-white/5 hover:border-cyan-500/30 transition-all">+ ${escapeHtml(chip)}</button>`
     ).join('');
   }
 
-  // Textarea Placeholder & Value
   const textarea = document.getElementById('symptomsInput');
-  if (textarea) {
-    textarea.placeholder = `ระบุอาการของคุณ ${state.activeUser} ที่นี่...`;
-    if (textarea.value !== state.symptoms) {
-      textarea.value = state.symptoms;
-    }
+  if (textarea && textarea.value !== state.symptoms) {
+    textarea.value = state.symptoms;
   }
 
-  // Image Preview Box
+  // Image Preview
   const imgPreviewBox = document.getElementById('imagePreviewContainer');
   if (imgPreviewBox) {
     if (state.image) {
@@ -1044,7 +839,6 @@ function renderApp() {
     }
   }
 
-  // Run Diagnostics Button
   const runBtn = document.getElementById('runDiagnosticsBtn');
   if (runBtn) {
     const isDisabled = state.loading || (!state.symptoms.trim() && !state.image);
@@ -1056,14 +850,13 @@ function renderApp() {
     }
   }
 
-  // Patient History List
+  // History List
   const historyContainer = document.getElementById('historyListContainer');
   if (historyContainer) {
-    const userHistory = state.history.filter((h) => h.user === state.activeUser);
-    if (userHistory.length === 0) {
-      historyContainer.innerHTML = `<p class="text-[11px] text-slate-500 italic">ยังไม่มีประวัติการตรวจของคุณ ${escapeHtml(state.activeUser)}</p>`;
+    if (state.history.length === 0) {
+      historyContainer.innerHTML = `<p class="text-[11px] text-slate-500 italic">ยังไม่มีประวัติการตรวจอาการ</p>`;
     } else {
-      historyContainer.innerHTML = userHistory.slice(0, 4).map((item) => {
+      historyContainer.innerHTML = state.history.slice(0, 4).map((item) => {
         const uCol = getUrgencyColor(item.result?.urgency_level);
         return `
           <button type="button" data-history-id="${item.id}" class="history-item-btn w-full text-left p-2.5 rounded-xl bg-[#050B14] hover:bg-white/5 border border-white/5 transition-all flex items-center justify-between gap-2">
@@ -1078,18 +871,7 @@ function renderApp() {
     }
   }
 
-  // Error Banner
-  const errorBox = document.getElementById('errorBanner');
-  if (errorBox) {
-    if (state.error) {
-      errorBox.classList.remove('hidden');
-      errorBox.innerHTML = `<i data-lucide="file-warning" class="w-5 h-5 shrink-0"></i> <span>${escapeHtml(state.error)}</span>`;
-    } else {
-      errorBox.classList.add('hidden');
-    }
-  }
-
-  // Right Panel: Result or Empty State
+  // Right Panel Content
   const rightPanel = document.getElementById('rightPanelContent');
   if (rightPanel) {
     if (state.result) {
@@ -1114,10 +896,28 @@ function renderApp() {
         `;
       }).join('');
 
+      const refsHtml = (r.references && r.references.length > 0) ? `
+        <div class="bg-[#0D1527] border border-white/5 rounded-[24px] p-5 shadow-xl">
+          <h3 class="text-[10px] font-bold text-cyan-400 uppercase tracking-widest mb-3 flex items-center gap-2">
+            <i data-lucide="book-open-check" class="w-4 h-4"></i> แหล่งอ้างอิงทางการแพทย์ (Medical Citations • Guideline 1.4.1)
+          </h3>
+          <ul class="space-y-2">
+            ${r.references.map((ref) => `
+              <li>
+                <a href="${escapeHtml(ref.url)}" target="_blank" rel="noopener noreferrer" class="text-xs text-cyan-300 hover:text-cyan-200 underline flex items-center gap-1.5">
+                  <i data-lucide="external-link" class="w-3.5 h-3.5 shrink-0"></i>
+                  <span>${escapeHtml(ref.title)}</span>
+                </a>
+              </li>
+            `).join('')}
+          </ul>
+        </div>
+      ` : '';
+
       const medsHtml = (r.medications && r.medications.length > 0) ? `
         <div class="bg-[#0D1527] border border-white/5 rounded-[24px] p-6 shadow-xl">
           <h3 class="text-[10px] font-bold text-blue-400 uppercase tracking-widest mb-4 flex items-center gap-2">
-            <i data-lucide="pill" class="w-4 h-4"></i> Pharmacological Guidance
+            <i data-lucide="pill" class="w-4 h-4"></i> Pharmacological Guidance • ข้อมูลยาเบื้องต้น
           </h3>
           <div class="space-y-3">
             ${r.medications.map((med) => `
@@ -1141,7 +941,7 @@ function renderApp() {
       const warningsHtml = (r.warning_signs && r.warning_signs.length > 0) ? `
         <div class="bg-rose-500/10 border border-rose-500/20 rounded-[24px] p-6">
           <h3 class="text-[10px] font-bold text-rose-400 uppercase tracking-widest mb-3 flex items-center gap-2">
-            <i data-lucide="alert-triangle" class="w-4 h-4"></i> Red Flags (Seek ER)
+            <i data-lucide="alert-triangle" class="w-4 h-4"></i> Red Flags (Seek ER • อาการที่ต้องรีบพบแพทย์ทันที)
           </h3>
           <ul class="space-y-1.5">
             ${r.warning_signs.map((sign) => `
@@ -1155,8 +955,8 @@ function renderApp() {
       ` : '';
 
       const audioHtml = state.audioUrl ? `
-        <div class="mt-4 flex items-center justify-between gap-3 bg-cyan-500/10 border border-cyan-500/20 p-3.5 rounded-xl">
-          <div class="flex items-center gap-3 min-w-0">
+        <div class="mt-4 flex flex-wrap items-center justify-between gap-3 bg-cyan-500/10 border border-cyan-500/20 p-3.5 rounded-xl">
+          <div class="flex items-center gap-3 min-w-0 flex-1">
             <button
               type="button"
               id="toggleAudioBtn"
@@ -1172,11 +972,27 @@ function renderApp() {
               <p class="text-xs text-cyan-100/80 line-clamp-2 mt-0.5">${escapeHtml(r.voice_summary || 'กดเพื่อฟังสรุปผลวิเคราะห์อาการจากหมอคับ')}</p>
             </div>
           </div>
+          <button
+            type="button"
+            id="printSummaryBtn"
+            class="px-3 py-2 rounded-lg bg-white/10 hover:bg-white/20 text-xs font-bold text-white flex items-center gap-1.5 shrink-0 transition-colors"
+          >
+            <i data-lucide="printer" class="w-3.5 h-3.5 text-cyan-400"></i>
+            <span>พิมพ์ใบสรุปส่งแพทย์</span>
+          </button>
         </div>
       ` : '';
 
       rightPanel.innerHTML = `
         <div class="space-y-6 transition-all duration-500">
+          <!-- Apple Guideline 1.4.1 Mandatory Physician Consultation Reminder Banner -->
+          <div class="p-3.5 rounded-2xl bg-amber-500/10 border border-amber-500/25 flex items-start gap-3">
+            <i data-lucide="shield-alert" class="w-5 h-5 text-amber-400 shrink-0 mt-0.5"></i>
+            <p class="text-xs text-amber-200/90 leading-relaxed">
+              <strong>ข้อควรทราบทางการแพทย์:</strong> ผลลัพธ์นี้เป็นการคัดกรองเบื้องต้นด้วย AI เพื่อให้ข้อมูลสุขภาพเท่านั้น <strong>โปรดปรึกษาแพทย์หรือเภสัชกรก่อนตัดสินใจทางการแพทย์หรือใช้ยาทุกครั้ง</strong> หากมีอาการฉุกเฉินโทร <a href="tel:1669" class="underline font-bold text-amber-300">1669</a>
+            </p>
+          </div>
+
           <!-- Header Status Bar -->
           <div class="p-4 rounded-[20px] border flex flex-wrap items-center justify-between gap-4 backdrop-blur-md ${uStyle.bg} ${uStyle.border}">
             <div class="flex items-center gap-3">
@@ -1199,7 +1015,6 @@ function renderApp() {
           <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
             <!-- Column 1: Diagnosis & XAI -->
             <div class="space-y-6">
-              <!-- Primary Diagnosis -->
               <div class="bg-[#0D1527] border border-white/5 rounded-[24px] p-6 shadow-xl relative overflow-hidden">
                 <div class="absolute top-0 right-0 w-32 h-32 bg-cyan-500/5 blur-[50px] rounded-full pointer-events-none"></div>
                 <div class="flex justify-between items-start mb-4">
@@ -1219,7 +1034,6 @@ function renderApp() {
                 </div>
               </div>
 
-              <!-- Differential Diagnosis -->
               <div class="bg-[#0D1527] border border-white/5 rounded-[24px] p-6 shadow-xl">
                 <h3 class="text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-4 flex items-center gap-2">
                   <i data-lucide="activity" class="w-4 h-4 text-cyan-400"></i> Differential Diagnoses
@@ -1228,11 +1042,12 @@ function renderApp() {
                   ${diffsHtml}
                 </div>
               </div>
+
+              ${refsHtml}
             </div>
 
             <!-- Column 2: Action Plan -->
             <div class="space-y-6">
-              <!-- Triage / Next Steps -->
               <div class="bg-[#0D1527] border border-white/5 rounded-[24px] p-6 shadow-xl">
                 <h3 class="text-[10px] font-bold text-emerald-400 uppercase tracking-widest mb-4 flex items-center gap-2">
                   <i data-lucide="clipboard-list" class="w-4 h-4"></i> Recommended Action Plan
@@ -1260,7 +1075,7 @@ function renderApp() {
           </div>
           <h3 class="text-lg font-bold text-slate-200 mb-2">หมอคับ • System Initialized</h3>
           <p class="text-sm text-slate-400 max-w-md text-center leading-relaxed">
-            กรุณาเลือกผู้ป่วย (<span class="text-cyan-400 font-bold">${escapeHtml(state.activeUser)}</span>) ระบุระยะเวลาและรายละเอียดอาการ หรือแนบรูปภาพด้านซ้าย แล้วกด <span class="text-white font-bold">Run Diagnostics</span> เพื่อเริ่มการวิเคราะห์เชิงลึกโดยหมอคับ (AI Doctor OS)
+            กรุณาระบุระยะเวลา สัญญาณชีพ หรือรายละเอียดอาการของคุณด้านซ้าย แล้วกด <span class="text-white font-bold">Run Diagnostics</span> เพื่อเริ่มการวิเคราะห์เชิงลึกโดยหมอคับ (AI Doctor OS)
           </p>
         </div>
       `;
@@ -1305,8 +1120,11 @@ function bindDynamicEvents() {
   }
 
   const toggleAudioBtn = document.getElementById('toggleAudioBtn');
-  if (toggleAudioBtn) {
-    toggleAudioBtn.onclick = toggleAudioPlayback;
+  if (toggleAudioBtn) toggleAudioBtn.onclick = toggleAudioPlayback;
+
+  const printSummaryBtn = document.getElementById('printSummaryBtn');
+  if (printSummaryBtn) {
+    printSummaryBtn.onclick = () => window.print();
   }
 
   document.querySelectorAll('.history-item-btn').forEach((btn) => {
@@ -1317,45 +1135,70 @@ function bindDynamicEvents() {
         state.duration = found.duration;
         state.symptoms = found.symptoms === 'วิเคราะห์จากรูปภาพอาการ' ? '' : found.symptoms;
         state.result = found.result;
-        state.engineSource = found.engineSource || 'หมอคับ Clinical XAI Engine';
+        state.engineSource = found.engineSource || 'หมอคับ Clinical XAI Engine v3.0';
         prepareAudioBriefing(found.result?.voice_summary || '').then(() => renderApp());
       }
     };
   });
 }
 
-// Initialize Static Controls
 window.addEventListener('DOMContentLoaded', () => {
   loadSavedState();
 
-  const btnJJ = document.getElementById('userBtnJJ');
-  const btnBaby = document.getElementById('userBtnBaby');
-  if (btnJJ) {
-    btnJJ.onclick = () => {
-      state.activeUser = 'JJ';
-      try { localStorage.setItem('morkrub_active_user', 'JJ'); } catch (e) {}
-      renderApp();
-    };
+  // Medical Disclaimer Checkbox & Accept Button Gate
+  const consentCheckbox = document.getElementById('consentCheckbox');
+  const acceptDisclaimerBtn = document.getElementById('acceptDisclaimerBtn');
+  if (consentCheckbox && acceptDisclaimerBtn) {
+    consentCheckbox.addEventListener('change', () => {
+      acceptDisclaimerBtn.disabled = !consentCheckbox.checked;
+    });
   }
-  if (btnBaby) {
-    btnBaby.onclick = () => {
-      state.activeUser = 'Baby';
-      try { localStorage.setItem('morkrub_active_user', 'Baby'); } catch (e) {}
+  if (acceptDisclaimerBtn) {
+    acceptDisclaimerBtn.onclick = () => {
+      if (consentCheckbox && !consentCheckbox.checked) return;
+      state.disclaimerAccepted = true;
+      try { localStorage.setItem('morkrub_medical_consent_v3', 'accepted'); } catch (e) {}
       renderApp();
     };
   }
 
+  // Top-Right Emergency Button & Modal (Replacing JJ/Baby)
+  const openEmergencyBtn = document.getElementById('openEmergencyModalBtn');
+  const closeEmergencyBtn = document.getElementById('closeEmergencyModalBtn');
+  const emergencyModal = document.getElementById('emergencyModal');
+
+  if (openEmergencyBtn && emergencyModal) {
+    openEmergencyBtn.onclick = () => {
+      emergencyModal.classList.remove('hidden');
+      emergencyModal.classList.add('flex');
+    };
+  }
+  if (closeEmergencyBtn && emergencyModal) {
+    closeEmergencyBtn.onclick = () => {
+      emergencyModal.classList.add('hidden');
+      emergencyModal.classList.remove('flex');
+    };
+  }
+
+  // Vital Signs Inputs
+  const vitalTemp = document.getElementById('vitalTempInput');
+  const vitalHr = document.getElementById('vitalHrInput');
+  const vitalSpo2 = document.getElementById('vitalSpo2Input');
+  if (vitalTemp) vitalTemp.addEventListener('input', (e) => { state.vitals.temp = e.target.value; });
+  if (vitalHr) vitalHr.addEventListener('input', (e) => { state.vitals.hr = e.target.value; });
+  if (vitalSpo2) vitalSpo2.addEventListener('input', (e) => { state.vitals.spo2 = e.target.value; });
+
+  // Symptoms Textarea
   const textarea = document.getElementById('symptomsInput');
   if (textarea) {
     textarea.addEventListener('input', (e) => {
       state.symptoms = e.target.value;
       const runBtn = document.getElementById('runDiagnosticsBtn');
-      if (runBtn) {
-        runBtn.disabled = state.loading || (!state.symptoms.trim() && !state.image);
-      }
+      if (runBtn) runBtn.disabled = state.loading || (!state.symptoms.trim() && !state.image);
     });
   }
 
+  // Image Upload
   const fileInput = document.getElementById('imageFileInput');
   if (fileInput) {
     fileInput.addEventListener('change', (e) => {
@@ -1373,57 +1216,49 @@ window.addEventListener('DOMContentLoaded', () => {
   }
 
   const runBtn = document.getElementById('runDiagnosticsBtn');
-  if (runBtn) {
-    runBtn.onclick = analyzeSymptoms;
-  }
+  if (runBtn) runBtn.onclick = analyzeSymptoms;
 
   const clearHistoryBtn = document.getElementById('clearHistoryBtn');
   if (clearHistoryBtn) {
     clearHistoryBtn.onclick = () => {
-      state.history = state.history.filter((h) => h.user !== state.activeUser);
-      try { localStorage.setItem('morkrub_triage_history', JSON.stringify(state.history)); } catch (e) {}
+      state.history = [];
+      try { localStorage.removeItem('morkrub_triage_history'); } catch (e) {}
       renderApp();
     };
   }
 
-  // Settings Modal Controls
-  const openSettingsBtn = document.getElementById('openSettingsBtn');
-  const closeSettingsBtn = document.getElementById('closeSettingsBtn');
-  const saveApiKeyBtn = document.getElementById('saveApiKeyBtn');
-  const clearApiKeyBtn = document.getElementById('clearApiKeyBtn');
-  const settingsModal = document.getElementById('settingsModal');
-  const apiKeyInput = document.getElementById('apiKeyInput');
+  // Apple Guideline 5.1.1(v) Complete Data Reset Modal
+  const openDeleteDataModalBtn = document.getElementById('openDeleteDataModalBtn');
+  const cancelDeleteDataBtn = document.getElementById('cancelDeleteDataBtn');
+  const confirmDeleteDataBtn = document.getElementById('confirmDeleteDataBtn');
+  const deleteDataModal = document.getElementById('deleteDataModal');
 
-  if (openSettingsBtn && settingsModal) {
-    openSettingsBtn.onclick = () => {
-      if (apiKeyInput) apiKeyInput.value = state.apiKey;
-      settingsModal.classList.remove('hidden');
-      settingsModal.classList.add('flex');
+  if (openDeleteDataModalBtn && deleteDataModal) {
+    openDeleteDataModalBtn.onclick = () => {
+      deleteDataModal.classList.remove('hidden');
+      deleteDataModal.classList.add('flex');
     };
   }
-  if (closeSettingsBtn && settingsModal) {
-    closeSettingsBtn.onclick = () => {
-      settingsModal.classList.add('hidden');
-      settingsModal.classList.remove('flex');
+  if (cancelDeleteDataBtn && deleteDataModal) {
+    cancelDeleteDataBtn.onclick = () => {
+      deleteDataModal.classList.add('hidden');
+      deleteDataModal.classList.remove('flex');
     };
   }
-  if (saveApiKeyBtn && settingsModal) {
-    saveApiKeyBtn.onclick = () => {
-      state.apiKey = (apiKeyInput?.value || '').trim();
+  if (confirmDeleteDataBtn && deleteDataModal) {
+    confirmDeleteDataBtn.onclick = () => {
       try {
-        if (state.apiKey) localStorage.setItem('morkrub_gemini_api_key', state.apiKey);
-        else localStorage.removeItem('morkrub_gemini_api_key');
+        localStorage.removeItem('morkrub_triage_history');
+        localStorage.removeItem('morkrub_medical_consent_v3');
       } catch (e) {}
-      settingsModal.classList.add('hidden');
-      settingsModal.classList.remove('flex');
-      renderApp();
-    };
-  }
-  if (clearApiKeyBtn) {
-    clearApiKeyBtn.onclick = () => {
-      state.apiKey = '';
-      if (apiKeyInput) apiKeyInput.value = '';
-      try { localStorage.removeItem('morkrub_gemini_api_key'); } catch (e) {}
+      state.history = [];
+      state.result = null;
+      state.symptoms = '';
+      state.image = null;
+      state.vitals = { temp: '', hr: '', spo2: '' };
+      state.disclaimerAccepted = false;
+      deleteDataModal.classList.add('hidden');
+      deleteDataModal.classList.remove('flex');
       renderApp();
     };
   }
@@ -1438,10 +1273,42 @@ window.addEventListener('DOMContentLoaded', () => {
     });
   }
 
-  // Register Service Worker for PWA
   if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
     navigator.serviceWorker.register('./service-worker.js').catch(() => {});
   }
 
   renderApp();
 });
+
+
+window.acceptMedicalDisclaimer = function() {
+  const cb = document.getElementById('consentCheckbox');
+  if (cb && !cb.checked) return;
+  state.disclaimerAccepted = true;
+  try { localStorage.setItem('morkrub_medical_consent_v3', 'accepted'); } catch (e) {}
+  const gate = document.getElementById('medicalDisclaimerGate');
+  if (gate) {
+    gate.classList.add('hidden');
+    gate.classList.remove('flex');
+    gate.style.display = 'none';
+  }
+  document.body.style.overflow = '';
+  renderApp();
+};
+
+window.toggleConsentCheckbox = function(checked) {
+  const btn = document.getElementById('acceptDisclaimerBtn');
+  if (btn) btn.disabled = !checked;
+};
+
+window.openEmergencyModal = function() {
+  const m = document.getElementById('emergencyModal');
+  if (m) { m.classList.remove('hidden'); m.classList.add('flex'); }
+};
+
+window.closeEmergencyModal = function() {
+  const m = document.getElementById('emergencyModal');
+  if (m) { m.classList.add('hidden'); m.classList.remove('flex'); }
+};
+
+}

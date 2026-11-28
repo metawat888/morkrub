@@ -16,7 +16,7 @@ module.exports = async function handler(req, res) {
   }
 
   try {
-    const { mode, activeUser, duration, symptoms, image, systemPrompt, voiceText } = req.body;
+    const { mode, duration, symptoms, image, systemPrompt, voiceText } = req.body;
 
     if (mode === 'tts') {
       const ttsRes = await fetch(
@@ -42,7 +42,7 @@ module.exports = async function handler(req, res) {
     }
 
     const parts = [
-      { text: `ผู้ป่วย: ${activeUser}. ระยะเวลา: ${duration}. อาการ: ${symptoms || 'วิเคราะห์จากภาพถ่ายอาการ'}.` }
+      { text: `ระยะเวลาที่มีอาการ: ${duration}. รายละเอียดอาการ: ${symptoms || 'วิเคราะห์จากภาพถ่ายอาการ'}.` }
     ];
     if (image && image.includes(',')) {
       const mimeMatch = image.match(/^data:(image\/[a-zA-Z0-9.+-]+);base64,/);
@@ -82,4 +82,4 @@ module.exports = async function handler(req, res) {
   } catch (error) {
     return res.status(200).json({ fallback: true, reason: error.message });
   }
-}
+};
